@@ -21,6 +21,9 @@ void Configuration::registerKeys()
 	registerKeyword("linkFile", [this](std::istream& theStream) {
 		linkFile = commonItems::getString(theStream);
 	});
+	registerKeyword("extraTargetLocFile", [this](std::istream& theStream) {
+		extraTargetLocFile = commonItems::getString(theStream);
+	});
 	registerKeyword("reverseSource", [this](std::istream& theStream) {
 		reverseSource = commonItems::getString(theStream) == "true";
 	});
@@ -122,6 +125,8 @@ std::ostream& operator<<(std::ostream& output, const Configuration& configuratio
 		output << "targetToken = \"" << *configuration.targetToken << "\"\n";
 	if (configuration.linkFile)
 		output << "linkFile = \"" << configuration.linkFile->string() << "\"\n";
+	if (configuration.extraTargetLocFile && !configuration.extraTargetLocFile->empty())
+		output << "extraTargetLocFile = \"" << configuration.extraTargetLocFile->string() << "\"\n";
 	if (configuration.imageFramePos)
 		output << "imageFramePos = { " << configuration.imageFramePos->x << " " << configuration.imageFramePos->y << " }\n";
 	if (configuration.imageFrameSize)

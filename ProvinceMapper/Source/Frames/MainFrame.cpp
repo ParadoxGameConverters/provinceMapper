@@ -157,6 +157,23 @@ void MainFrame::initFrame()
 	sizer->Add(linkFileStatus, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
 	sizer->Add(ditchCheck, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
 
+	// Extra Target Locs File (optional)
+	auto* extraLocFileText = new wxStaticText(holderPanel, wxID_ANY, "Extra Target Locs File", wxDefaultPosition);
+	extraLocFilePicker = new wxFilePickerCtrl(holderPanel,
+		 5,
+		 wxEmptyString,
+		 "BROWSE",
+		 "*.yml;*.csv",
+		 wxDefaultPosition,
+		 wxSize(350, wxDefaultCoord),
+		 wxFLP_USE_TEXTCTRL | wxFLP_SMALL);
+	extraLocFilePicker->Bind(wxEVT_FILEPICKER_CHANGED, &MainFrame::onPathChanged, this);
+
+	sizer->Add(extraLocFileText, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
+	sizer->Add(extraLocFilePicker, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
+	sizer->AddStretchSpacer(0);
+	sizer->AddStretchSpacer(0);
+
 	// Source Token
 	auto* sourceTokenText = new wxStaticText(holderPanel, wxID_ANY, "Source Token", wxDefaultPosition);
 	sourceTokenField = new wxTextCtrl(holderPanel, 3, wxEmptyString, wxDefaultPosition, wxDefaultSize, wxBORDER_DEFAULT);
@@ -265,6 +282,15 @@ void MainFrame::populateFrame()
 	linkFilePicker->SetInitialDirectory(initialPath);
 	auto bootEvent2 = wxFileDirPickerEvent(wxEVT_FILEPICKER_CHANGED, this, 2, path.string());
 	onPathChanged(bootEvent2);
+
+	// extra target locs file
+	std::filesystem::path extraLocPath;
+	if (configuration->getExtraTargetLocFile())
+		extraLocPath = *configuration->getExtraTargetLocFile();
+	extraLocFilePicker->SetPath(extraLocPath.string());
+	extraLocFilePicker->SetInitialDirectory(extraLocPath.string());
+	auto bootEvent5 = wxFileDirPickerEvent(wxEVT_FILEPICKER_CHANGED, this, 5, extraLocPath.string());
+	onPathChanged(bootEvent5);
 }
 
 void MainFrame::initLinksFrame()
@@ -330,6 +356,16 @@ void MainFrame::initImageFrame()
 	Log(LogLevel::Info) << "Source Localizations Loaded.";
 	localizationMapper.scrapeTargetDir(*configuration->getTargetDir());
 	Log(LogLevel::Info) << "Target Localizations Loaded.";
+
+	// Extra target locs: whatever the converter parked next to/above the mappings, or an explicitly provided file.
+	if (configuration->getLinkFile() && !configuration->getLinkFile()->empty())
+		localizationMapper.scrapeTargetLocsNearLinkFile(*configuration->getLinkFile());
+	if (configuration->getExtraTargetLocFile() && !configuration->getExtraTargetLocFile()->empty() &&
+			commonItems::DoesFileExist(*configuration->getExtraTargetLocFile()))
+	{
+		localizationMapper.scrapeExtraTargetFile(*configuration->getExtraTargetLocFile());
+		Log(LogLevel::Info) << "Scraped extra target loc file: " << configuration->getExtraTargetLocFile()->string();
+	}
 
 	std::optional<LocalizationMapper::LocType> vic3SideloadStates;
 
@@ -640,6 +676,11 @@ void MainFrame::onPathChanged(wxFileDirPickerEvent& evt)
 			onTokenChanged(bootEvent4);
 		}
 		configuration->setLinkFile(result);
+	}
+	// extra target locs file (optional)
+	else if (evt.GetId() == 5)
+	{
+		configuration->setExtraTargetLocFile(result);
 	}
 	configuration->save();
 	applySanityToButton();

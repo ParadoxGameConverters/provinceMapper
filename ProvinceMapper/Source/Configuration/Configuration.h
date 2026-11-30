@@ -24,6 +24,7 @@ class Configuration: commonItems::parser
 	[[nodiscard]] const auto& getSourceToken() const { return sourceToken; }
 	[[nodiscard]] const auto& getTargetToken() const { return targetToken; }
 	[[nodiscard]] const auto& getLinkFile() const { return linkFile; }
+	[[nodiscard]] const auto& getExtraTargetLocFile() const { return extraTargetLocFile; }
 	[[nodiscard]] auto isSourceReversed() const { return reverseSource; }
 	[[nodiscard]] auto isTargetReversed() const { return reverseTarget; }
 	[[nodiscard]] auto isDitchAdjacencies() const { return ditchAdjacencies; }
@@ -50,6 +51,7 @@ class Configuration: commonItems::parser
 	void setSourceToken(const std::string& token) { sourceToken = token; }
 	void setTargetToken(const std::string& token) { targetToken = token; }
 	void setLinkFile(const std::filesystem::path& file) { linkFile = file; }
+	void setExtraTargetLocFile(const std::filesystem::path& file) { extraTargetLocFile = file; }
 	void setSourceReversed(const bool reversed) { reverseSource = reversed; }
 	void setTargetReversed(const bool reversed) { reverseTarget = reversed; }
 	void setDitchAdjacencies(const bool ditch) { ditchAdjacencies = ditch; }
@@ -88,6 +90,7 @@ class Configuration: commonItems::parser
 	std::optional<std::string> sourceToken;
 	std::optional<std::string> targetToken;
 	std::optional<std::filesystem::path> linkFile;
+	std::optional<std::filesystem::path> extraTargetLocFile;
 	std::optional<Rect> imageFramePos;
 	std::optional<Rect> imageFrameSize;
 	bool imageFrameMaximized = false;

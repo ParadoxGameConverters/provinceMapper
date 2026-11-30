@@ -16,6 +16,9 @@ class LocalizationMapper
 
 	void scrapeSourceDir(const std::filesystem::path& dirPath);
 	void scrapeTargetDir(const std::filesystem::path& dirPath);
+	// Harvests loc files (.yml/.csv) sitting in the mappings' own folder and one directory above it.
+	void scrapeTargetLocsNearLinkFile(const std::filesystem::path& linkFile);
+	void scrapeExtraTargetFile(const std::filesystem::path& filePath);
 
 	[[nodiscard]] std::optional<std::string> getLocForSourceKey(const std::string& key) const;
 	[[nodiscard]] std::optional<std::string> getLocForTargetKey(const std::string& key) const;

@@ -71,6 +71,7 @@
     <ClCompile Include="LinkMappingTests.cpp" />
     <ClCompile Include="LinkMappingVersionTests.cpp" />
     <ClCompile Include="LinkMapperTests.cpp" />
+    <ClCompile Include="LocalizationMapperTests.cpp" />
     <!-- ProvinceMapper production sources needed by tests -->
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Provinces\Province.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Provinces\Pixel.cpp" />

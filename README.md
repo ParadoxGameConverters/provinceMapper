@@ -8,6 +8,7 @@ A tool to create mappings between provinces in different Paradox Interactive gam
 3.  Optional provinces_map.txt or similar with optional contents.
 4.  Source token (eu4)
 5.  Target token (v2)
+6.  Optional extra target localizations file (.yml or .csv), scraped on top of the target game's own localizations. Additionally, any .yml/.csv loc files sitting next to the loaded link/mappings file or one directory above it are picked up automatically.
 
 Tokens are at minimum 2 letters. If province file is loaded it must contain those tokens.
 

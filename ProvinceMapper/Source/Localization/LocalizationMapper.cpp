@@ -77,6 +77,34 @@ void LocalizationMapper::scrapeTargetDir(const std::filesystem::path& dirPath)
 		scrapeFile(actualPath / fileName, LocType::TARGET);
 }
 
+void LocalizationMapper::scrapeTargetLocsNearLinkFile(const std::filesystem::path& linkFile)
+{
+	const auto mappingsDir = linkFile.parent_path();
+	auto scrapedFiles = 0;
+	for (const auto& dir: {mappingsDir, mappingsDir.parent_path()})
+	{
+		if (dir.empty() || !commonItems::DoesFolderExist(dir))
+			continue;
+		for (const auto& fileName: commonItems::GetAllFilesInFolder(dir))
+		{
+			const auto filePath = dir / fileName;
+			if (filePath.extension() != ".yml" && filePath.extension() != ".csv")
+				continue;
+			scrapeFile(filePath, LocType::TARGET);
+			++scrapedFiles;
+		}
+	}
+	if (scrapedFiles)
+		Log(LogLevel::Info) << "Scraped " << scrapedFiles << " extra target loc files near the mappings.";
+	else
+		Log(LogLevel::Info) << "No extra target loc files found near the mappings.";
+}
+
+void LocalizationMapper::scrapeExtraTargetFile(const std::filesystem::path& filePath)
+{
+	scrapeFile(filePath, LocType::TARGET);
+}
+
 void LocalizationMapper::scrapeFile(const std::filesystem::path& filePath, LocType locType)
 {
 	if (filePath.extension() == ".csv")

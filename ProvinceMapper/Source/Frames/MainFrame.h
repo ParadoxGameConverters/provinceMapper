@@ -103,6 +103,7 @@ class MainFrame final: public wxFrame
 	wxDirPickerCtrl* sourceDirPicker = nullptr;
 	wxDirPickerCtrl* targetDirPicker = nullptr;
 	wxFilePickerCtrl* linkFilePicker = nullptr;
+	wxFilePickerCtrl* extraLocFilePicker = nullptr;
 	wxTextCtrl* sourceTokenField = nullptr;
 	wxTextCtrl* targetTokenField = nullptr;
 	wxCheckBox* reverseSourceCheck = nullptr;
