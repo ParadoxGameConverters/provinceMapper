@@ -4,6 +4,7 @@
 #include <Log.h>
 #include <ParserHelpers.h>
 #include <fstream>
+#include <algorithm>
 #include <set>
 #include <unordered_set>
 
