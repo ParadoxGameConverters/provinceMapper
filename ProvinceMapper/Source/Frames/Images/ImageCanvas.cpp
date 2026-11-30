@@ -20,8 +20,8 @@ ImageCanvas::ImageCanvas(wxWindow* parent,
 	 const std::shared_ptr<LinkMappingVersion>& theActiveVersion,
 	 wxImage* theImage,
 	 std::shared_ptr<DefinitionsInterface> theDefinitions):
-	 wxScrolledCanvas(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSTATIC_BORDER | wxHSCROLL | wxVSCROLL), definitions(std::move(theDefinitions)),
-	 eventHandler(parent)
+	 wxScrolledCanvas(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSTATIC_BORDER | wxHSCROLL | wxVSCROLL),
+	 definitions(std::move(theDefinitions)), eventHandler(parent)
 {
 	Bind(wxEVT_MOTION, &ImageCanvas::onMouseOver, this);
 	Bind(wxEVT_LEFT_UP, &ImageCanvas::leftUp, this);
@@ -133,10 +133,10 @@ void ImageCanvas::strafeProvince(const std::shared_ptr<Province>& province)
 	const auto* baseData = image->GetData();
 	for (const auto& pixel: province->innerPixels)
 		if ((pixel.x + pixel.y) % 8 == 0)
-			{
-				const auto offset = coordsToOffset(pixel.x, pixel.y, width);
-				strafedPixels.emplace_back(pixel.x, pixel.y, baseData[offset], baseData[offset + 1], baseData[offset + 2]);
-			}
+		{
+			const auto offset = coordsToOffset(pixel.x, pixel.y, width);
+			strafedPixels.emplace_back(pixel.x, pixel.y, baseData[offset], baseData[offset + 1], baseData[offset + 2]);
+		}
 }
 
 void ImageCanvas::dismarkProvince(const std::shared_ptr<Province>& province) const
@@ -359,7 +359,7 @@ void ImageCanvas::leftUp(const wxMouseEvent& event)
 				if (*relevantProvince == *province)
 				{
 					// Trigger deselect procedure.
-					stageToggleProvinceByID(province->ID);
+					stageToggleProvinceByID(province->gameID);
 					return;
 				}
 		}
@@ -380,7 +380,7 @@ void ImageCanvas::leftUp(const wxMouseEvent& event)
 
 		// Case 3: SELECT PROVINCE since it's not linked anywhere, unless we're operating on a comment.
 		if (!(activeLink && activeLink->getComment()))
-			stageToggleProvinceByID(province->ID);
+			stageToggleProvinceByID(province->gameID);
 	}
 }
 
@@ -442,7 +442,7 @@ void ImageCanvas::toggleProvinceByID(const std::string& ID)
 	// Do we have this province in our link?
 	for (const auto& province: getRelevantProvinces(activeLink))
 	{
-		if (province->ID == ID)
+		if (province->gameID == ID)
 		{
 			// mark the province as black if needed.
 			markProvince(province);

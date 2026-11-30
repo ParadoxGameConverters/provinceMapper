@@ -77,7 +77,7 @@ inline void Automapper::determineTargetProvinceForSourcePixels(const std::shared
 	 const int targetMapWidth,
 	 const int targetMapHeight)
 {
-	std::map<std::shared_ptr<Province>, int> shares; // src prov, <target prov, shares>
+	gtl::flat_hash_map<std::shared_ptr<Province>, int, ProvinceHash, ProvinceEqual> shares;
 
 	for (const auto& sourcePixel: sourcePixels)
 	{
@@ -102,7 +102,7 @@ inline void Automapper::determineTargetProvinceForSourcePixels(const std::shared
 			continue;
 
 		const auto& tgtProvince = tgtProvinceItr->second;
-		if (excludedTgtProvinceIDs.contains(tgtProvince->ID))
+		if (excludedTgtProvinceIDs.contains(tgtProvince->gameID))
 			continue;
 
 		shares[tgtProvince]++;
@@ -139,7 +139,7 @@ void Automapper::matchTargetProvsToSourceProvs(const std::vector<std::shared_ptr
 				const auto& srcProv = *it;
 
 				// Skip if the source province is already mapped (implying a hand-made mapping).
-				if (activeVersion->isProvinceMapped(srcProv->ID, true) == Mapping::MAPPED)
+				if (activeVersion->isProvinceMapped(srcProv->gameID, true) == Mapping::MAPPED)
 					continue;
 
 				const auto& tgtProvsMapToUse = srcProv->isWater() ? tgtPointToWaterProvinceMap : tgtPointToLandProvinceMap;
@@ -172,8 +172,8 @@ void Automapper::matchTargetProvsToSourceProvs(const std::vector<std::shared_ptr
 
 void Automapper::registerMatch(const std::shared_ptr<Province>& srcProvince, const std::shared_ptr<Province>& targetProvince, const int amount)
 {
-	const auto& srcProvinceID = srcProvince->ID;
-	const auto& targetProvinceID = targetProvince->ID;
+	const auto& srcProvinceID = srcProvince->gameID;
+	const auto& targetProvinceID = targetProvince->gameID;
 
 	std::lock_guard lock(automapperMutex); // Lock the mutex
 
@@ -243,7 +243,7 @@ bool Automapper::canProvincesBeMapped(const std::string& srcProvID, const std::s
 		{
 			for (const auto& srcProv: tgtLink->getSources())
 			{
-				if (srcProv->ID != srcProvID)
+				if (srcProv->gameID != srcProvID)
 				{
 					return false;
 				}
@@ -258,7 +258,7 @@ bool Automapper::canProvincesBeMapped(const std::string& srcProvID, const std::s
 		{
 			for (const auto& tgtProv: srcLink->getTargets())
 			{
-				if (tgtProv->ID != tgtProvID)
+				if (tgtProv->gameID != tgtProvID)
 				{
 					return false;
 				}
@@ -488,7 +488,7 @@ void Automapper::forUnmappedTargetsTryToStealSourcesFromExistingLinks()
 				continue;
 
 			Log(LogLevel::Debug) << "Stealing source province " << srcProvID << " from existing mapping that contains target province "
-										<< srcLinkToBeMugged->getTargets()[0]->ID << " in order to map target province " << tgtProvID;
+										<< srcLinkToBeMugged->getTargets()[0]->gameID << " in order to map target province " << tgtProvID;
 			activeVersion->activateLinkByID(srcLinkToBeMugged->getID());
 			if (activeVersion->toggleProvinceByID(srcProvID, true) != std::nullopt)
 			{
@@ -520,7 +520,7 @@ void Automapper::forUnmappedSourcesTryToStealTargetsFromExistingLinks()
 				continue;
 
 			Log(LogLevel::Debug) << "Stealing target province " << tgtProvID << " from existing mapping that contains source province "
-										<< tgtLinkToBeMugged->getSources()[0]->ID << " in order to map source province " << srcProvID;
+										<< tgtLinkToBeMugged->getSources()[0]->gameID << " in order to map source province " << srcProvID;
 			activeVersion->activateLinkByID(tgtLinkToBeMugged->getID());
 			if (activeVersion->toggleProvinceByID(tgtProvID, false) != std::nullopt)
 			{
@@ -640,13 +640,15 @@ void Automapper::generateLinks(wxTaskBarButton* taskBarBtn, bool mapSourceImpass
 	forUnmappedSourcesEvaluateAllNonImpassableMatches();
 	if (taskBarBtn)
 		taskBarBtn->SetProgressValue(++currentProgress);
-	if (mapSourceImpassables) {
+	if (mapSourceImpassables)
+	{
 		Log(LogLevel::Debug) << "Link generation step 15...";
 		forUnmappedTargetsEvaluateAllMatches();
 	}
 	if (taskBarBtn)
 		taskBarBtn->SetProgressValue(++currentProgress);
-	if (mapTargetImpassables) {
+	if (mapTargetImpassables)
+	{
 		Log(LogLevel::Debug) << "Link generation step 16...";
 		forUnmappedSourcesEvaluateAllMatches();
 	}

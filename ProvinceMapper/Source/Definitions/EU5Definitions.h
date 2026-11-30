@@ -21,6 +21,7 @@ class EU5Definitions: public DefinitionsInterface
 	[[nodiscard]] std::optional<std::string> getIDForChroma(unsigned int chroma) override;
 	[[nodiscard]] std::shared_ptr<Province> getProvinceForChroma(unsigned int chroma) override;
 	[[nodiscard]] std::shared_ptr<Province> getProvinceForID(const std::string& ID) override;
+	[[nodiscard]] std::shared_ptr<Province> getProvinceByInternalID(int id) override;
 	[[nodiscard]] std::map<unsigned int, std::set<unsigned int>> getNeighborChromas() const override;
 
   private:
