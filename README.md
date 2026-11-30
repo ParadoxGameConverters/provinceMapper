@@ -105,6 +105,15 @@ Creating:
 
 1.  Click the comment twice and enter new content in edit dialog.
 
+#### Region highlight
+
+Selecting a comment can be used to preview the whole region it describes.
+
+1.  Click a comment once in the Links tab.
+2.  All mappings between that comment and the next comment are highlighted on both maps.
+3.  The first mapping in that region is activated and map view is centered on it.
+4.  Right click to clear the region highlight.
+
 #### Moving comments
 
 1.  Press Num+ to move a comment down one row.
