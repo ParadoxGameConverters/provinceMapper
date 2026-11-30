@@ -15,7 +15,7 @@ jobs:
     - uses: actions/checkout@v7
       with:
         fetch-depth: 0
-        submodules: true
+        submodules: recursive
 
     - name: "Get previous tag"
       if: ${{ github.event_name == 'push' }}
@@ -57,7 +57,7 @@ jobs:
     steps:
     - uses: actions/checkout@v7
       with:
-        submodules: true
+        submodules: recursive
 
     - name: "Build solution"
       run: |
