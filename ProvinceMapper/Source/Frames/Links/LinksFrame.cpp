@@ -1,8 +1,8 @@
 #include "LinksFrame.h"
 #include "Configuration/Configuration.h"
 #include "LinkMapper/LinkMappingVersion.h"
-#include "Log.h"
 #include "Provinces/Province.h"
+#include <Log.h>
 
 LinksFrame::LinksFrame(wxWindow* parent,
 	 const wxPoint& position,
@@ -10,8 +10,7 @@ LinksFrame::LinksFrame(wxWindow* parent,
 	 const std::vector<std::shared_ptr<LinkMappingVersion>>& versions,
 	 const std::shared_ptr<LinkMappingVersion>& activeVersion,
 	 std::shared_ptr<Configuration> theConfiguration):
-	 wxFrame(parent, wxID_ANY, "Links", position, size, wxDEFAULT_FRAME_STYLE),
-	 configuration(std::move(theConfiguration)), eventHandler(parent)
+	 wxFrame(parent, wxID_ANY, "Links", position, size, wxDEFAULT_FRAME_STYLE), configuration(std::move(theConfiguration)), eventHandler(parent)
 {
 	Bind(wxEVT_SIZE, &LinksFrame::onResize, this);
 	Bind(wxEVT_CLOSE_WINDOW, &LinksFrame::onClose, this);
@@ -30,7 +29,7 @@ LinksFrame::LinksFrame(wxWindow* parent,
 		pages.insert(std::pair(version->getID(), newTab));
 		if (version->getName() == activeVersion->getName())
 			activePage = newTab;
-		newTab->redrawGrid();
+		newTab->redraw();
 	}
 	notebook->ChangeSelection(0); // silently swap to first page.
 	sizer->Add(notebook, wxSizerFlags(1).Expand().Border(wxALL, 1));
@@ -64,6 +63,12 @@ void LinksFrame::deactivateLink() const
 		activePage->deactivateLink();
 }
 
+void LinksFrame::deactivateTriangulationPair() const
+{
+	if (activePage)
+		activePage->deactivateTriangulationPair();
+}
+
 void LinksFrame::activateLinkByID(const int ID) const
 {
 	if (activePage)
@@ -76,16 +81,54 @@ void LinksFrame::activateLinkByIndex(const int index) const
 		activePage->activateLinkByIndex(index);
 }
 
+void LinksFrame::activateTriangulationPairByID(const int ID) const
+{
+	if (activePage)
+		activePage->activateTriangulationPairByID(ID);
+}
+
+void LinksFrame::activateTriangulationPairByIndex(int index) const
+{
+	if (activePage)
+	{
+		activePage->activateTriangulationPairByIndex(index);
+	}
+}
+
+void LinksFrame::redrawProvinceLinksGrid() const
+{
+	if (activePage)
+	{
+		activePage->redrawProvinceLinksGrid();
+	}
+}
+
 void LinksFrame::refreshActiveLink() const
 {
 	if (activePage)
 		activePage->refreshActiveLink();
 }
 
+void LinksFrame::refreshActiveTriangulationPair() const
+{
+	if (activePage)
+	{
+		activePage->refreshActiveTriangulationPair();
+	}
+}
+
 void LinksFrame::createLink(const int linkID) const
 {
 	if (activePage)
 		activePage->createLink(linkID);
+}
+
+void LinksFrame::createTriangulationPair(const int pairID) const
+{
+	if (activePage)
+	{
+		activePage->createTriangulationPair(pairID);
+	}
 }
 
 void LinksFrame::addVersion(const std::shared_ptr<LinkMappingVersion>& version)
@@ -96,7 +139,7 @@ void LinksFrame::addVersion(const std::shared_ptr<LinkMappingVersion>& version)
 	versionIDs.insert(versionIDs.begin(), version->getID());
 	pages.insert(std::pair(version->getID(), newTab));
 	activePage = newTab;
-	newTab->redrawGrid();
+	newTab->redraw();
 }
 
 void LinksFrame::deleteActiveAndSwapToVersion(const std::shared_ptr<LinkMappingVersion>& version)

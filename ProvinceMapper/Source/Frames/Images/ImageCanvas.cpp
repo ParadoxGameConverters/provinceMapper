@@ -1,25 +1,27 @@
 #include "ImageCanvas.h"
 #include "Frames/Links/DialogComment.h"
 #include "Frames/Links/LinksTab.h"
-#include "LinkMapper/LinkMappingVersion.h"
-#include "Log.h"
+#include "Frames/Links/ProvinceMappingsGrid.h"
+#include "Frames/Links/TriangulationPairsGrid.h"
 #include "Provinces/Province.h"
+#include <Log.h>
 
 wxDEFINE_EVENT(wxEVT_TOGGLE_PROVINCE, wxCommandEvent);
 wxDEFINE_EVENT(wxEVT_SELECT_LINK_BY_ID, wxCommandEvent);
+wxDEFINE_EVENT(wxEVT_SELECT_TRIANGULATION_PAIR_BY_ID, wxCommandEvent);
 wxDEFINE_EVENT(wxEVT_REFRESH, wxCommandEvent);
-wxDEFINE_EVENT(wxEVT_POINT_PLACED, wxCommandEvent);
 wxDEFINE_EVENT(wxEVT_MOUSE_AT, wxCommandEvent);
 wxDEFINE_EVENT(wxEVT_SCROLL_RELEASE_H, wxCommandEvent);
 wxDEFINE_EVENT(wxEVT_SCROLL_RELEASE_V, wxCommandEvent);
+wxDEFINE_EVENT(wxEVT_DELAUNAY_TRIANGULATE, wxCommandEvent);
 
 ImageCanvas::ImageCanvas(wxWindow* parent,
 	 ImageTabSelector theSelector,
 	 const std::shared_ptr<LinkMappingVersion>& theActiveVersion,
 	 wxImage* theImage,
 	 std::shared_ptr<DefinitionsInterface> theDefinitions):
-	 wxScrolledCanvas(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSTATIC_BORDER | wxHSCROLL | wxVSCROLL),
-	 definitions(std::move(theDefinitions)), eventHandler(parent)
+	 wxScrolledCanvas(parent, wxID_ANY, wxDefaultPosition, wxDefaultSize, wxSTATIC_BORDER | wxHSCROLL | wxVSCROLL), definitions(std::move(theDefinitions)),
+	 eventHandler(parent)
 {
 	Bind(wxEVT_MOTION, &ImageCanvas::onMouseOver, this);
 	Bind(wxEVT_LEFT_UP, &ImageCanvas::leftUp, this);
@@ -65,11 +67,30 @@ void ImageCanvas::restoreImageData() const
 	memcpy(imageData, image->GetData(), imageDataSize);
 }
 
+void ImageCanvas::setImage(wxImage* newImage)
+{
+	if (!newImage || !newImage->IsOk())
+		return;
+
+	image = newImage;
+	width = image->GetSize().GetX();
+	height = image->GetSize().GetY();
+	const auto newDataSize = static_cast<size_t>(width) * static_cast<size_t>(height) * static_cast<size_t>(3);
+	if (newDataSize != imageDataSize || !imageData)
+	{
+		delete[] imageData;
+		imageData = new unsigned char[newDataSize];
+	}
+	imageDataSize = newDataSize;
+	memcpy(imageData, image->GetData(), imageDataSize);
+	SetVirtualSize(width, height);
+	refreshStrafedPixelColors();
+}
+
 void ImageCanvas::activateLinkByIndex(const int row)
 {
 	if (activeVersion && row < static_cast<int>(activeVersion->getLinks()->size()))
 	{
-		activeLink = activeVersion->getLinks()->at(row);
 		lastClickedRow = row;
 		// Strafe our provinces' pixels.
 		strafeProvinces();
@@ -85,7 +106,6 @@ void ImageCanvas::activateLinkByID(const int ID)
 	{
 		if (link->getID() == ID)
 		{
-			activeLink = link;
 			lastClickedRow = counter;
 			// Strafe our provinces' pixels.
 			strafeProvinces();
@@ -106,15 +126,26 @@ void ImageCanvas::activateFirstRegionLink(const int commentRow)
 
 void ImageCanvas::strafeProvinces()
 {
+	if (!activeVersion)
+		return;
+
+	const auto& activeLink = activeVersion->getActiveLink();
+	if (!activeLink)
+		return;
+
 	for (const auto& province: getRelevantProvinces(activeLink))
 		strafeProvince(province);
 }
 
 void ImageCanvas::strafeProvince(const std::shared_ptr<Province>& province)
 {
+	const auto* baseData = image->GetData();
 	for (const auto& pixel: province->innerPixels)
 		if ((pixel.x + pixel.y) % 8 == 0)
-			strafedPixels.emplace_back(pixel);
+			{
+				const auto offset = coordsToOffset(pixel.x, pixel.y, width);
+				strafedPixels.emplace_back(pixel.x, pixel.y, baseData[offset], baseData[offset + 1], baseData[offset + 2]);
+			}
 }
 
 void ImageCanvas::highlightRegionByCommentRow(const int row)
@@ -161,12 +192,13 @@ void ImageCanvas::dismarkProvince(const std::shared_ptr<Province>& province) con
 	// This fires when provinces within link are deselected, we're restoring their original color.
 	// We're not removing pixels from shadedPixels as it's faster to drop them all and regenerate them.
 
+	const auto* baseData = image->GetData();
 	for (const auto& pixel: province->innerPixels)
 	{
 		const auto offset = coordsToOffset(pixel.x, pixel.y, width);
-		imageData[offset] = province->r;
-		imageData[offset + 1] = province->g;
-		imageData[offset + 2] = province->b;
+		imageData[offset] = baseData[offset];
+		imageData[offset + 1] = baseData[offset + 1];
+		imageData[offset + 2] = baseData[offset + 2];
 	}
 }
 
@@ -223,7 +255,6 @@ void ImageCanvas::applyProvinceHighlight(const std::shared_ptr<Province>& provin
 
 void ImageCanvas::deactivateLink()
 {
-	activeLink.reset();
 	// restore color
 	for (const auto& pixel: strafedPixels)
 	{
@@ -246,21 +277,49 @@ void ImageCanvas::deactivateLink()
 
 void ImageCanvas::clearRegionHighlight()
 {
-	for (const auto& link: highlightedLinks)
+	if (!image)
 	{
-		const std::vector<std::shared_ptr<Province>>& provinces = selector == ImageTabSelector::SOURCE ? link->getSources() : link->getTargets();
-		for (const auto& province: provinces)
-		{
-			for (const auto& pixel: province->innerPixels)
-			{
-				const auto offset = coordsToOffset(pixel.x, pixel.y, width);
-				imageData[offset] = province->r;
-				imageData[offset + 1] = province->g;
-				imageData[offset + 2] = province->b;
-			}
-		}
+		clearHighlightedLinks();
+		return;
+	}
+
+	const auto* baseData = image->GetData();
+	const auto maxOffset = static_cast<int>(imageDataSize);
+	for (const auto& pixel: highlightedPixels)
+	{
+		const auto offset = coordsToOffset(pixel.x, pixel.y, width);
+		if (offset < 0 || offset + 2 >= maxOffset)
+			continue;
+		imageData[offset] = baseData[offset];
+		imageData[offset + 1] = baseData[offset + 1];
+		imageData[offset + 2] = baseData[offset + 2];
 	}
 	clearHighlightedLinks();
+}
+
+void ImageCanvas::refreshStrafedPixelColors()
+{
+	if (strafedPixels.empty() || !image)
+		return;
+
+	const auto* baseData = image->GetData();
+	const auto maxOffset = static_cast<int>(imageDataSize);
+	for (auto& pixel: strafedPixels)
+	{
+		const auto offset = coordsToOffset(pixel.x, pixel.y, width);
+		if (offset < 0 || offset + 2 >= maxOffset)
+			continue;
+		pixel.r = baseData[offset];
+		pixel.g = baseData[offset + 1];
+		pixel.b = baseData[offset + 2];
+	}
+}
+
+void ImageCanvas::stageActivateTriangulationPairByID(const int ID) const
+{
+	auto* evt = new wxCommandEvent(wxEVT_SELECT_TRIANGULATION_PAIR_BY_ID);
+	evt->SetInt(ID);
+	eventHandler->QueueEvent(evt->Clone());
 }
 
 void ImageCanvas::onMouseOver(wxMouseEvent& event)
@@ -299,7 +358,9 @@ void ImageCanvas::leftUp(const wxMouseEvent& event)
 	// 1. select a mapping, or
 	// 2. add a province to the existing mapping, or
 	// 3. remove it from active mapping.
-	// 4 - special: if we're initing triangulation, we need raw points.
+	// 4. special: if we're initing triangulation, we need raw points.
+	// 5. special: if we're adding a permanent triangulation pair, add source/target point
+	// 6. when triangulation mesh is enabled, and we clicked within the radius of a triangulation pair point, activate the pair.
 
 	// What province have we clicked?
 	auto x = CalcUnscrolledPosition(event.GetPosition()).x;
@@ -310,18 +371,65 @@ void ImageCanvas::leftUp(const wxMouseEvent& event)
 	// We may be out of scope if mouse leaves canvas.
 	if (x >= 0 && x <= width - 1 && y >= 0 && y <= height - 1)
 	{
-		// case 4: special.
-		if (triangulate && points.size() < 3)
+
+		// case 6: enable triangulation pair if the user clicked within the radius of a point.
+		if (showTriangulationMesh)
 		{
-			// we're initing a point here.
+			const auto pointRadius = static_cast<int>(std::round(5.0 / getScale()));
+			const auto pointRadiusSquared = static_cast<long long>(pointRadius) * pointRadius;
+			if (selector == ImageTabSelector::SOURCE)
+			{
+				for (const auto& pair: *activeVersion->getTriangulationPairs())
+				{
+					const auto& sourcePoint = pair->getSourcePoint();
+					if (!sourcePoint)
+						continue;
+					const auto dx = static_cast<long long>(sourcePoint->x) - x;
+					const auto dy = static_cast<long long>(sourcePoint->y) - y;
+					const auto clickDistanceSquared = dx * dx + dy * dy;
+					if (clickDistanceSquared <= pointRadiusSquared)
+					{
+						stageActivateTriangulationPairByID(pair->getID());
+						return;
+					}
+				}
+			}
+			else
+			{
+				for (const auto& pair: *activeVersion->getTriangulationPairs())
+				{
+					const auto& targetPoint = pair->getTargetPoint();
+					if (!targetPoint)
+						continue;
+					const auto dx = static_cast<long long>(targetPoint->x) - x;
+					const auto dy = static_cast<long long>(targetPoint->y) - y;
+					const auto clickDistanceSquared = dx * dx + dy * dy;
+					if (clickDistanceSquared <= pointRadiusSquared)
+					{
+						stageActivateTriangulationPairByID(pair->getID());
+						return;
+					}
+				}
+			}
+		}
+
+		// case 5: check if we're in the process of editing a triangulation pair
+		if (const auto& activeTriangulationPair = getActiveTriangulationPair())
+		{
 			const auto point = wxPoint(x, y);
-			// do we have this point already?
-			for (const auto& knownPoint: points)
-				if (knownPoint == point)
-					return;
-			// insert and ping.
-			points.emplace_back(wxPoint(x, y));
-			stagePointPlaced();
+			if (selector == ImageTabSelector::SOURCE)
+			{
+				activeTriangulationPair->setSourcePoint(point);
+			}
+			else
+			{
+				activeTriangulationPair->setTargetPoint(point);
+			}
+			// Update the triangle generator.
+			stageDelaunayTriangulate();
+
+			stageTriangulationPairPointPlaced();
+			stageRefresh();
 			return;
 		}
 
@@ -335,6 +443,7 @@ void ImageCanvas::leftUp(const wxMouseEvent& event)
 		}
 
 		// Case 1: DESELECT PROVINCE if we have an active link with this province inside.
+		const auto& activeLink = activeVersion->getActiveLink();
 		if (activeLink)
 		{
 			for (const auto& relevantProvince: getRelevantProvinces(activeLink))
@@ -370,9 +479,14 @@ void ImageCanvas::rightUp(wxMouseEvent& event)
 {
 	// Right up means deselect active link, which is serious stuff.
 	// If our active link is dry, we're not deselecting it, we're deleting it.
-	if (activeLink)
+	if (activeVersion->getActiveLink())
 	{
 		const auto* evt = new wxCommandEvent(wxEVT_DEACTIVATE_LINK);
+		eventHandler->QueueEvent(evt->Clone());
+	}
+	if (getActiveTriangulationPair())
+	{
+		const auto* evt = new wxCommandEvent(wxEVT_DEACTIVATE_TRIANGULATION_PAIR);
 		eventHandler->QueueEvent(evt->Clone());
 	}
 	event.Skip();
@@ -409,6 +523,10 @@ void ImageCanvas::stageToggleProvinceByID(const std::string& provinceID) const
 
 void ImageCanvas::toggleProvinceByID(const std::string& ID)
 {
+	if (!activeVersion)
+		return;
+
+	const auto& activeLink = activeVersion->getActiveLink();
 	if (!activeLink)
 		return;
 
@@ -480,7 +598,8 @@ wxPoint ImageCanvas::locateLinkCoordinates(const int ID) const
 {
 	auto toReturn = wxPoint(0, 0);
 	std::shared_ptr<LinkMapping> link = nullptr;
-	// We're presumably operating on our own activeLink
+	// We're presumably operating on the activeLink.
+	const auto& activeLink = activeVersion->getActiveLink();
 	if (activeLink && activeLink->getID() == ID)
 		link = activeLink;
 	else
@@ -536,13 +655,13 @@ wxPoint ImageCanvas::locateProvinceCoordinates(const std::string& ID) const
 
 void ImageCanvas::deleteActiveLink()
 {
+	const auto& activeLink = activeVersion->getActiveLink();
 	if (activeLink)
 	{
 		// We need to restore full color to our provinces.
 		for (const auto& province: getRelevantProvinces(activeLink))
 			dismarkProvince(province);
 		strafedPixels.clear();
-		activeLink.reset();
 	}
 }
 
@@ -560,9 +679,15 @@ void ImageCanvas::onKeyDown(wxKeyEvent& event)
 		case WXK_F5:
 			stageSave();
 			break;
+		case WXK_F6:
+			stageAddTriangulationPair();
+			break;
+		case WXK_F7:
+			stageAutogenerateMappings();
+			break;
 		case WXK_DELETE:
 		case WXK_NUMPAD_DELETE:
-			stageDeleteLink();
+			stageDeleteLinkOrTriangulationPair();
 			break;
 		case WXK_NUMPAD_SUBTRACT:
 			stageMoveUp();
@@ -587,10 +712,15 @@ void ImageCanvas::stageAddComment()
 	dialog->ShowModal();
 }
 
-void ImageCanvas::stageDeleteLink() const
+void ImageCanvas::stageDeleteLinkOrTriangulationPair() const
 {
 	// Do nothing unless working on active link. Don't want accidents here.
-	if (activeLink)
+	if (activeVersion->getActiveTriangulationPair())
+	{
+		const auto* evt = new wxCommandEvent(wxEVT_DELETE_ACTIVE_TRIANGULATION_PAIR);
+		eventHandler->QueueEvent(evt->Clone());
+	}
+	if (activeVersion->getActiveLink())
 	{
 		const auto* evt = new wxCommandEvent(wxEVT_DELETE_ACTIVE_LINK);
 		eventHandler->QueueEvent(evt->Clone());
@@ -675,19 +805,21 @@ void ImageCanvas::stageRefresh() const
 	eventHandler->QueueEvent(evt.Clone());
 }
 
-void ImageCanvas::stagePointPlaced() const
+void ImageCanvas::stageTriangulationPairPointPlaced() const
 {
-	wxCommandEvent evt(wxEVT_POINT_PLACED);
-	if (selector == ImageTabSelector::SOURCE)
-		evt.SetInt(static_cast<int>(points.size()));
-	else if (selector == ImageTabSelector::TARGET)
-		evt.SetInt(3 + static_cast<int>(points.size())); // gotta be creative.
+	wxCommandEvent evt(wxEVT_REFRESH_ACTIVE_TRIANGULATION_PAIR);
+	eventHandler->QueueEvent(evt.Clone());
+}
+
+void ImageCanvas::stageDelaunayTriangulate() const
+{
+	const wxCommandEvent evt(wxEVT_DELAUNAY_TRIANGULATE);
 	eventHandler->QueueEvent(evt.Clone());
 }
 
 void ImageCanvas::stageMoveUp() const
 {
-	if (activeLink)
+	if (activeVersion && activeVersion->getActiveLink())
 	{
 		const auto* evt = new wxCommandEvent(wxEVT_MOVE_ACTIVE_LINK_UP);
 		eventHandler->QueueEvent(evt->Clone());
@@ -696,7 +828,7 @@ void ImageCanvas::stageMoveUp() const
 
 void ImageCanvas::stageMoveDown() const
 {
-	if (activeLink)
+	if (activeVersion && activeVersion->getActiveLink())
 	{
 		const auto* evt = new wxCommandEvent(wxEVT_MOVE_ACTIVE_LINK_DOWN);
 		eventHandler->QueueEvent(evt->Clone());
@@ -712,6 +844,18 @@ void ImageCanvas::stageSave() const
 void ImageCanvas::stageAddLink() const
 {
 	const auto* evt = new wxCommandEvent(wxEVT_ADD_LINK);
+	eventHandler->QueueEvent(evt->Clone());
+}
+
+void ImageCanvas::stageAddTriangulationPair() const
+{
+	const auto* evt = new wxCommandEvent(wxEVT_ADD_TRIANGULATION_PAIR);
+	eventHandler->QueueEvent(evt->Clone());
+}
+
+void ImageCanvas::stageAutogenerateMappings() const
+{
+	const auto* evt = new wxCommandEvent(wxEVT_AUTOGENERATE_MAPPINGS);
 	eventHandler->QueueEvent(evt->Clone());
 }
 
@@ -742,7 +886,6 @@ void ImageCanvas::toggleTriangulate()
 	else
 	{
 		triangulate = true;
-		points.clear();
 	}
 }
 
@@ -772,6 +915,14 @@ std::string ImageCanvas::nameAtCoords(const wxPoint& point)
 		tooltipCache = std::pair(chroma, name);
 	}
 	return name;
+}
+
+std::shared_ptr<Province> ImageCanvas::provinceAtCoords(const wxPoint& point) const
+{
+	const auto offs = coordsToOffset(point.x, point.y, width);
+	const auto chroma = pixelPack(image->GetData()[offs], image->GetData()[offs + 1], image->GetData()[offs + 2]);
+
+	return definitions->getProvinceForChroma(chroma);
 }
 
 void ImageCanvas::onScrollRelease(wxScrollWinEvent& event)

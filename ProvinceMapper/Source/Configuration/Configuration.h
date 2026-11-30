@@ -1,7 +1,7 @@
 #ifndef CONFIGURATION_H
 #define CONFIGURATION_H
 
-#include "Parser.h"
+#include <Parser.h>
 
 struct Rect
 {
@@ -26,6 +26,8 @@ class Configuration: commonItems::parser
 	[[nodiscard]] const auto& getLinkFile() const { return linkFile; }
 	[[nodiscard]] auto isSourceReversed() const { return reverseSource; }
 	[[nodiscard]] auto isTargetReversed() const { return reverseTarget; }
+	[[nodiscard]] auto isDitchAdjacencies() const { return ditchAdjacencies; }
+	[[nodiscard]] auto isGenerateTriangulationPairsForSourceMapCorners() const { return _generateTriangulationPairsForSrcMapCorners; }
 	[[nodiscard]] const auto& getImageFramePos() const { return imageFramePos; }
 	[[nodiscard]] const auto& getImageFrameSize() const { return imageFrameSize; }
 	[[nodiscard]] auto isImageFrameMaximized() const { return imageFrameMaximized; }
@@ -36,16 +38,22 @@ class Configuration: commonItems::parser
 	[[nodiscard]] const auto& getUnmappedFrameSize() const { return unmappedFrameSize; }
 	[[nodiscard]] auto isUnmappedFrameMaximized() const { return unmappedFrameMaximized; }
 	[[nodiscard]] auto isUnmappedFrameOn() const { return unmappedFrameOn; }
+	[[nodiscard]] const auto& getSearchFramePos() const { return searchFramePos; }
+	[[nodiscard]] const auto& getSearchFrameSize() const { return searchFrameSize; }
+	[[nodiscard]] auto isSearchFrameMaximized() const { return searchFrameMaximized; }
+	[[nodiscard]] auto isSearchFrameOn() const { return searchFrameOn; }
 	[[nodiscard]] const auto& getStatusBarPos() const { return statusBarPos; }
 	[[nodiscard]] auto isStatusBarOn() const { return statusBarOn; }
 
-	void setSourceDir(const std::string& dir) { sourceDir = dir; }
-	void setTargetDir(const std::string& dir) { targetDir = dir; }
+	void setSourceDir(const std::filesystem::path& dir) { sourceDir = dir; }
+	void setTargetDir(const std::filesystem::path& dir) { targetDir = dir; }
 	void setSourceToken(const std::string& token) { sourceToken = token; }
 	void setTargetToken(const std::string& token) { targetToken = token; }
-	void setLinkFile(const std::string& file) { linkFile = file; }
+	void setLinkFile(const std::filesystem::path& file) { linkFile = file; }
 	void setSourceReversed(const bool reversed) { reverseSource = reversed; }
 	void setTargetReversed(const bool reversed) { reverseTarget = reversed; }
+	void setDitchAdjacencies(const bool ditch) { ditchAdjacencies = ditch; }
+	void setGenerateTriangulationPairsForSourceMapCorners(const bool generate) { _generateTriangulationPairsForSrcMapCorners = generate; }
 	void setImageFramePos(const int x, const int y) { imageFramePos = Rect(x, y); }
 	void setImageFrameSize(const int x, const int y) { imageFrameSize = Rect(x, y); }
 	void setImageFrameMaximized(const bool on) { imageFrameMaximized = on; }
@@ -56,6 +64,10 @@ class Configuration: commonItems::parser
 	void setUnmappedFrameSize(const int x, const int y) { unmappedFrameSize = Rect(x, y); }
 	void setUnmappedFrameMaximized(const bool on) { unmappedFrameMaximized = on; }
 	void setUnmappedFrameOn(const bool on) { unmappedFrameOn = on; }
+	void setSearchFramePos(const int x, const int y) { searchFramePos = Rect(x, y); }
+	void setSearchFrameSize(const int x, const int y) { searchFrameSize = Rect(x, y); }
+	void setSearchFrameMaximized(const bool on) { searchFrameMaximized = on; }
+	void setSearchFrameOn(const bool on) { searchFrameOn = on; }
 	void setStatusBarPos(const int x, const int y) { statusBarPos = Rect(x, y); }
 	void setStatusBarOn(const bool on) { statusBarOn = on; }
 
@@ -69,11 +81,13 @@ class Configuration: commonItems::parser
 
 	bool reverseSource = false;
 	bool reverseTarget = false;
-	std::optional<std::string> sourceDir;
-	std::optional<std::string> targetDir;
+	bool ditchAdjacencies = false;
+	bool _generateTriangulationPairsForSrcMapCorners = false;
+	std::optional<std::filesystem::path> sourceDir;
+	std::optional<std::filesystem::path> targetDir;
 	std::optional<std::string> sourceToken;
 	std::optional<std::string> targetToken;
-	std::optional<std::string> linkFile;
+	std::optional<std::filesystem::path> linkFile;
 	std::optional<Rect> imageFramePos;
 	std::optional<Rect> imageFrameSize;
 	bool imageFrameMaximized = false;
@@ -84,6 +98,10 @@ class Configuration: commonItems::parser
 	std::optional<Rect> unmappedFrameSize;
 	bool unmappedFrameMaximized = false;
 	bool unmappedFrameOn = false;
+	std::optional<Rect> searchFramePos;
+	std::optional<Rect> searchFrameSize;
+	bool searchFrameMaximized = false;
+	bool searchFrameOn = false;
 	std::optional<Rect> statusBarPos;
 	bool statusBarOn = true;
 };

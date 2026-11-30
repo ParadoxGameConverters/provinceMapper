@@ -52,6 +52,9 @@
     <Filter Include="ProvinceMapper\Definitions\Vic3Regions">
       <UniqueIdentifier>{b892f8a5-fac3-452c-9543-d7e7240a6026}</UniqueIdentifier>
     </Filter>
+    <Filter Include="ProvinceMapper\Definitions\EU5Regions">
+      <UniqueIdentifier>{ef028f55-f639-4a9b-a126-5aacd0000724}</UniqueIdentifier>
+    </Filter>
   </ItemGroup>
   <ItemGroup>
     <ClCompile Include="commonItems\ParserHelpers.cpp">
@@ -93,6 +96,9 @@
     <ClCompile Include="ProvinceMapper\Source\LinkMapper\LinkMappingVersion.cpp">
       <Filter>ProvinceMapper\LinkMapper</Filter>
     </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\LinkMapper\TriangulationPointPair.cpp">
+      <Filter>ProvinceMapper\LinkMapper</Filter>
+    </ClCompile>
     <ClCompile Include="ProvinceMapper\Source\Provinces\Province.cpp">
       <Filter>ProvinceMapper\Provinces</Filter>
     </ClCompile>
@@ -109,6 +115,12 @@
       <Filter>ProvinceMapper\Frames\Links</Filter>
     </ClCompile>
     <ClCompile Include="ProvinceMapper\Source\Frames\Links\LinksTab.cpp">
+      <Filter>ProvinceMapper\Frames\Links</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Frames\Links\ProvinceMappingsGrid.cpp">
+      <Filter>ProvinceMapper\Frames\Links</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Frames\Links\TriangulationPairsGrid.cpp">
       <Filter>ProvinceMapper\Frames\Links</Filter>
     </ClCompile>
     <ClCompile Include="ProvinceMapper\Source\Configuration\Configuration.cpp">
@@ -174,6 +186,42 @@
     <ClCompile Include="ProvinceMapper\Source\Definitions\Vic3Regions\V3SuperRegion.cpp">
       <Filter>ProvinceMapper\Definitions\Vic3Regions</Filter>
     </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\LinkMapper\TriangulationPointPair.h">
+      <Filter>ProvinceMapper\LinkMapper</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Frames\Links\DialogCommentBase.cpp">
+      <Filter>ProvinceMapper\Frames\Links</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Frames\Links\GridBase.cpp" />
+    <ClCompile Include="ProvinceMapper\Source\LinkMapper\LinkBase.cpp" />
+    <ClCompile Include="ProvinceMapper\Source\Frames\Links\TriangulationPairDialogComment.cpp" />
+    <ClCompile Include="TrianglePP\source\tpp_assert.cpp" />
+    <ClCompile Include="TrianglePP\source\tpp_impl.cpp" />
+    <ClCompile Include="ProvinceMapper\Source\LinkMapper\Triangle.cpp" />
+    <ClCompile Include="ProvinceMapper\Source\LinkMapper\Automapper.cpp" />
+    <ClCompile Include="ProvinceMapper\Source\Frames\Search\SearchFrame.cpp" />
+    <ClCompile Include="ProvinceMapper\Source\Frames\Search\SearchTab.cpp" />
+    <ClCompile Include="ProvinceMapper\Source\Definitions\EU5Definitions.cpp">
+      <Filter>ProvinceMapper\Definitions</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5RegionManager.cpp">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5Area.cpp">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5Continent.cpp">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5Province.cpp">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5Region.cpp">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5SuperRegion.cpp">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClCompile>
   </ItemGroup>
   <ItemGroup>
     <ClInclude Include="commonItems\ParserHelpers.h">
@@ -230,6 +278,12 @@
     <ClInclude Include="ProvinceMapper\Source\Frames\Links\LinksTab.h">
       <Filter>ProvinceMapper\Frames\Links</Filter>
     </ClInclude>
+    <ClCompile Include="ProvinceMapper\Source\Frames\Links\ProvinceMappingsGrid.h">
+      <Filter>ProvinceMapper\Frames\Links</Filter>
+    </ClCompile>
+    <ClCompile Include="ProvinceMapper\Source\Frames\Links\TriangulationPairsGrid.h">
+      <Filter>ProvinceMapper\Frames\Links</Filter>
+    </ClCompile>
     <ClInclude Include="ProvinceMapper\Source\Configuration\Configuration.h">
       <Filter>ProvinceMapper\Configuration</Filter>
     </ClInclude>
@@ -299,12 +353,49 @@
     <ClInclude Include="ProvinceMapper\Source\Definitions\Vic3Regions\V3SuperRegion.h">
       <Filter>ProvinceMapper\Definitions\Vic3Regions</Filter>
     </ClInclude>
+    <ClInclude Include="ProvinceMapper\Source\Frames\Links\DialogCommentBase.h">
+      <Filter>ProvinceMapper\Frames\Links</Filter>
+    </ClInclude>
+    <ClInclude Include="ProvinceMapper\Source\Frames\Links\GridBase.h" />
+    <ClInclude Include="ProvinceMapper\Source\LinkMapper\LinkBase.h" />
+    <ClInclude Include="ProvinceMapper\Source\Frames\Links\TriangulationPairDialogComment.h" />
+    <ClInclude Include="ProvinceMapper\Source\LinkMapper\Triangle.h" />
+    <ClInclude Include="ProvinceMapper\Source\LinkMapper\Automapper.h" />
+    <ClInclude Include="ProvinceMapper\Source\Frames\Search\SearchFrame.h" />
+    <ClInclude Include="ProvinceMapper\Source\Frames\Search\SearchTab.h" />
+    <ClInclude Include="ProvinceMapper\Source\Definitions\EU5Definitions.h">
+      <Filter>ProvinceMapper\Definitions</Filter>
+    </ClInclude>
+    <ClInclude Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5RegionManager.h">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClInclude>
+    <ClInclude Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5Area.h">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClInclude>
+    <ClInclude Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5Continent.h">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClInclude>
+    <ClInclude Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5Province.h">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClInclude>
+    <ClInclude Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5Region.h">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClInclude>
+    <ClInclude Include="ProvinceMapper\Source\Definitions\EU5Regions\EU5SuperRegion.h">
+      <Filter>ProvinceMapper\Definitions\EU5Regions</Filter>
+    </ClInclude>
   </ItemGroup>
   <ItemGroup>
     <CopyFileToFolders Include="ProvinceMapper\Resources\converter.ico">
       <Filter>Resources</Filter>
     </CopyFileToFolders>
     <CopyFileToFolders Include="README.md">
+      <Filter>Resources</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="LICENSE">
+      <Filter>Resources</Filter>
+    </CopyFileToFolders>
+    <CopyFileToFolders Include="NOTICE.md">
       <Filter>Resources</Filter>
     </CopyFileToFolders>
     <CopyFileToFolders Include="wxWidgets\3.2.1\lib\vc14x_x64_dll\wxbase32u_vc14x_x64.dll">

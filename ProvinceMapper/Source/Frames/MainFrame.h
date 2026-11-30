@@ -10,6 +10,7 @@
 #include <array>
 #include <wx/splitter.h>
 
+class SearchFrame;
 wxDECLARE_EVENT(wxMENU_ADD_COMMENT, wxCommandEvent);
 wxDECLARE_EVENT(wxMENU_ADD_VERSION, wxCommandEvent);
 wxDECLARE_EVENT(wxMENU_COPY_VERSION, wxCommandEvent);
@@ -17,6 +18,7 @@ wxDECLARE_EVENT(wxMENU_DELETE_VERSION, wxCommandEvent);
 wxDECLARE_EVENT(wxMENU_RENAME_VERSION, wxCommandEvent);
 wxDECLARE_EVENT(wxMENU_SHOW_TOOLBAR, wxCommandEvent);
 wxDECLARE_EVENT(wxMENU_SHOW_UNMAPPED, wxCommandEvent);
+wxDECLARE_EVENT(wxMENU_SHOW_SEARCH, wxCommandEvent);
 
 class UnmappedFrame;
 class wxBookCtrlEvent;
@@ -26,7 +28,7 @@ class wxFileDirPickerEvent;
 enum class ImageTabSelector;
 class ImageFrame;
 class LinksFrame;
-class MainFrame final : public wxFrame
+class MainFrame final: public wxFrame
 {
   public:
 	MainFrame(const wxString& title, const wxPoint& pos, const wxSize& size);
@@ -39,6 +41,7 @@ class MainFrame final : public wxFrame
 	void initImageFrame();
 	void initLinksFrame();
 	void initUnmappedFrame();
+	void initSearchFrame();
 	void mergeRivers() const;
 	static void mergeRiverData(unsigned char* imgData, const unsigned char* riverData, const int size);
 	static bool isRiverMask(unsigned char r, unsigned char g, unsigned char b);
@@ -51,17 +54,24 @@ class MainFrame final : public wxFrame
 	void onStartButton(wxCommandEvent& evt);
 	void onSaveLinks(wxCommandEvent& evt);
 	void onDeactivateLink(wxCommandEvent& evt);
+	void onDeactivateTriangulationPair(wxCommandEvent& evt);
 	void onActivateLinkByIndex(const wxCommandEvent& evt);
+	void onActivateTriangulationPairByIndex(const wxCommandEvent& evt);
 	void onActivateLinkByID(const wxCommandEvent& evt);
 	void onHighlightRegion(const wxCommandEvent& evt);
 	void clearRegionHighlight(wxCommandEvent& evt);
+	void onActivateTriangulationPairByID(const wxCommandEvent& evt);
 	void onToggleProvince(const wxCommandEvent& evt);
 	void onCenterMap(const wxCommandEvent& evt);
 	void onCenterProvince(const wxCommandEvent& evt);
+	void onCenterMapToTriangulationPair(const wxCommandEvent& evt);
 	void onAddComment(const wxCommandEvent& evt);
 	void onDeleteActiveLink(wxCommandEvent& evt);
+	void onDeleteActiveTriangulationPair(wxCommandEvent& evt);
+	void onDeleteActiveLinkOrTriangulationPair(wxCommandEvent& evt);
 	void onLinksAddLink(wxCommandEvent& evt);
 	void onLinksAddComment(wxCommandEvent& evt);
+	void onLinksAddTriangulationPair(wxCommandEvent& evt);
 	void onVersionsAddVersion(wxCommandEvent& evt);
 	void onVersionsCopyVersion(wxCommandEvent& evt);
 	void onVersionsDeleteVersion(wxCommandEvent& evt);
@@ -74,9 +84,14 @@ class MainFrame final : public wxFrame
 	void onLinksMoveVersionRight(wxCommandEvent& evt);
 	void onShowToolbar(wxCommandEvent& evt);
 	void onShowUnmapped(wxCommandEvent& evt);
+	void onShowSearch(wxCommandEvent& evt);
+	void deactivateActiveLinkOrTriangulationPair();
+	void onRefreshActiveTriangulationPair(wxCommandEvent& evt);
+	void onAutogenerateMappings(const wxCommandEvent& evt);
 
 	LinksFrame* linksFrame = nullptr;
 	UnmappedFrame* unmappedFrame = nullptr;
+	SearchFrame* searchFrame = nullptr;
 	wxFlexGridSizer* sizer = nullptr;
 
 	ImageFrame* imageFrame = nullptr;
@@ -84,6 +99,8 @@ class MainFrame final : public wxFrame
 	wxImage* targetImg = nullptr;
 	wxImage* sourceRiversImg = nullptr;
 	wxImage* targetRiversImg = nullptr;
+	wxImage* sourceHeightmapImg = nullptr;
+	wxImage* targetHeightmapImg = nullptr;
 
 	wxDirPickerCtrl* sourceDirPicker = nullptr;
 	wxDirPickerCtrl* targetDirPicker = nullptr;
@@ -99,6 +116,9 @@ class MainFrame final : public wxFrame
 	wxWindow* sourceTokenStatus = nullptr;
 	wxWindow* targetTokenStatus = nullptr;
 
+	wxCheckBox* ditchCheck = nullptr;
+	wxCheckBox* generateTriangulationPairsForSourceMapCornersCheck = nullptr;
+
 	wxButton* startButton = nullptr;
 
 	std::shared_ptr<DefinitionsInterface> sourceDefs;
@@ -107,7 +127,9 @@ class MainFrame final : public wxFrame
 	std::shared_ptr<Configuration> configuration;
 	LocalizationMapper localizationMapper;
 
-	std::string linksFileString;
+	std::filesystem::path linksFile;
+	// For some checks we want the file contents
+	std::string linksFileContents;
 
 	// source/target pickers, links, source/target tokens
 	std::array<bool, 5> sanity = {false, false, false, false, false};

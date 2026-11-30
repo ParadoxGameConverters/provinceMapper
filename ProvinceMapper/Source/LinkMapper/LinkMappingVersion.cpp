@@ -1,10 +1,12 @@
 #include "LinkMappingVersion.h"
-#include "CommonRegexes.h"
-#include "Log.h"
-#include "ParserHelpers.h"
 #include "Provinces/Province.h"
+#include <CommonRegexes.h>
+#include <Log.h>
+#include <ParserHelpers.h>
 #include <fstream>
 #include <set>
+
+using Delaunay = tpp::Delaunay;
 
 LinkMappingVersion::LinkMappingVersion(std::istream& theStream,
 	 std::string theVersionName,
@@ -13,14 +15,16 @@ LinkMappingVersion::LinkMappingVersion(std::istream& theStream,
 	 std::string theSourceToken,
 	 std::string theTargetToken,
 	 int theID):
-	 ID(theID),
-	 versionName(std::move(theVersionName)), sourceDefs(std::move(theSourceDefs)), targetDefs(std::move(theTargetDefs)), sourceToken(std::move(theSourceToken)),
-	 targetToken(std::move(theTargetToken)), links(std::make_shared<std::vector<std::shared_ptr<LinkMapping>>>()),
-	 unmappedSources(std::make_shared<std::vector<std::shared_ptr<Province>>>()), unmappedTargets(std::make_shared<std::vector<std::shared_ptr<Province>>>())
+	 ID(theID), versionName(std::move(theVersionName)), sourceDefs(std::move(theSourceDefs)), targetDefs(std::move(theTargetDefs)),
+	 sourceToken(std::move(theSourceToken)), targetToken(std::move(theTargetToken)),
+	 triangulationPairs(std::make_shared<std::vector<std::shared_ptr<TriangulationPointPair>>>()),
+	 links(std::make_shared<std::vector<std::shared_ptr<LinkMapping>>>()), unmappedSources(std::make_shared<std::vector<std::shared_ptr<Province>>>()),
+	 unmappedTargets(std::make_shared<std::vector<std::shared_ptr<Province>>>())
 {
-	registerKeys();
-	parseStream(theStream);
-	clearRegisteredKeywords();
+	commonItems::parser parser;
+	registerKeys(parser);
+	parser.parseStream(theStream);
+	parser.clearRegisteredKeywords();
 	generateUnmapped();
 }
 
@@ -30,17 +34,23 @@ LinkMappingVersion::LinkMappingVersion(std::string theVersionName,
 	 std::string theSourceToken,
 	 std::string theTargetToken,
 	 int theID):
-	 ID(theID),
-	 versionName(std::move(theVersionName)), sourceDefs(std::move(theSourceDefs)), targetDefs(std::move(theTargetDefs)), sourceToken(std::move(theSourceToken)),
-	 targetToken(std::move(theTargetToken)), links(std::make_shared<std::vector<std::shared_ptr<LinkMapping>>>()),
-	 unmappedSources(std::make_shared<std::vector<std::shared_ptr<Province>>>()), unmappedTargets(std::make_shared<std::vector<std::shared_ptr<Province>>>())
+	 ID(theID), versionName(std::move(theVersionName)), sourceDefs(std::move(theSourceDefs)), targetDefs(std::move(theTargetDefs)),
+	 sourceToken(std::move(theSourceToken)), targetToken(std::move(theTargetToken)),
+	 triangulationPairs(std::make_shared<std::vector<std::shared_ptr<TriangulationPointPair>>>()),
+	 links(std::make_shared<std::vector<std::shared_ptr<LinkMapping>>>()), unmappedSources(std::make_shared<std::vector<std::shared_ptr<Province>>>()),
+	 unmappedTargets(std::make_shared<std::vector<std::shared_ptr<Province>>>())
 {
 	generateUnmapped();
 }
 
-void LinkMappingVersion::registerKeys()
+void LinkMappingVersion::registerKeys(commonItems::parser& parser)
 {
-	registerKeyword("link", [this](std::istream& theStream) {
+	parser.registerKeyword("triangulation_pair", [this](std::istream& theStream) {
+		++triangulationPairCounter;
+		const auto pair = std::make_shared<TriangulationPointPair>(theStream, triangulationPairCounter);
+		triangulationPairs->push_back(pair);
+	});
+	parser.registerKeyword("link", [this](std::istream& theStream) {
 		++linkCounter;
 		const auto link = std::make_shared<LinkMapping>(theStream, sourceDefs, targetDefs, sourceToken, targetToken, linkCounter);
 		links->push_back(link);
@@ -59,12 +69,14 @@ void LinkMappingVersion::registerKeys()
 				seenTargets.emplace(target->ID);
 		}
 	});
-	registerRegex(commonItems::catchallRegex, commonItems::ignoreItem);
+	parser.registerRegex(commonItems::catchallRegex, commonItems::ignoreItem);
 }
 
 std::ostream& operator<<(std::ostream& output, const LinkMappingVersion& linkMappingVersion)
 {
 	output << linkMappingVersion.versionName << " = {\n";
+	for (const auto& triangulationPair: *linkMappingVersion.triangulationPairs)
+		output << *triangulationPair;
 	for (const auto& link: *linkMappingVersion.links)
 		output << *link;
 	output << "}\n";
@@ -81,12 +93,31 @@ void LinkMappingVersion::deactivateLink()
 	activeLink.reset();
 }
 
+void LinkMappingVersion::deactivateTriangulationPair()
+{
+	if (activeTriangulationPair)
+	{
+		if (activeTriangulationPair->isEmpty())
+			deleteActiveTriangulationPair();
+	}
+	activeTriangulationPair.reset();
+}
+
 void LinkMappingVersion::activateLinkByIndex(const int row)
 {
 	if (row < static_cast<int>(links->size()))
 	{
 		activeLink = links->at(row);
 		lastActiveLinkIndex = row;
+	}
+}
+
+void LinkMappingVersion::activateTriangulationPairByIndex(const int row)
+{
+	if (row < static_cast<int>(triangulationPairs->size()))
+	{
+		activeTriangulationPair = triangulationPairs->at(row);
+		lastActiveTriangulationPairIndex = row;
 	}
 }
 
@@ -99,6 +130,21 @@ void LinkMappingVersion::activateLinkByID(const int theID)
 		{
 			activeLink = link;
 			lastActiveLinkIndex = counter;
+			break;
+		}
+		++counter;
+	}
+}
+
+void LinkMappingVersion::activateTriangulationPairByID(int theID)
+{
+	auto counter = 0;
+	for (const auto& pair: *triangulationPairs)
+	{
+		if (pair->getID() == theID)
+		{
+			activeTriangulationPair = pair;
+			lastActiveTriangulationPairIndex = counter;
 			break;
 		}
 		++counter;
@@ -229,10 +275,29 @@ void LinkMappingVersion::deleteActiveLink()
 	}
 }
 
-int LinkMappingVersion::addRawLink()
+void LinkMappingVersion::deleteActiveTriangulationPair()
+{
+	if (activeTriangulationPair)
+	{
+		auto counter = 0;
+		for (const auto& pair: *triangulationPairs)
+		{
+			if (*pair == *activeTriangulationPair)
+			{
+				// we're deleting it.
+				triangulationPairs->erase((*triangulationPairs).begin() + counter);
+				break;
+			}
+			++counter;
+		}
+		activeTriangulationPair.reset();
+	}
+}
+
+int LinkMappingVersion::addRawLink(bool autogenerated)
 {
 	// Create a new link
-	const auto link = std::make_shared<LinkMapping>(sourceDefs, targetDefs, sourceToken, targetToken, linkCounter);
+	const auto link = std::make_shared<LinkMapping>(sourceDefs, targetDefs, sourceToken, targetToken, linkCounter, autogenerated);
 	++linkCounter;
 	const auto& positionItr = links->begin() + lastActiveLinkIndex;
 	links->insert(positionItr, link);
@@ -252,6 +317,46 @@ int LinkMappingVersion::addRawComment()
 	return link->getID();
 }
 
+int LinkMappingVersion::addRawTriangulationPair()
+{
+	// Create a new pair.
+	const auto pair = std::make_shared<TriangulationPointPair>(triangulationPairCounter);
+	++triangulationPairCounter;
+	const auto& positionItr = triangulationPairs->begin() + lastActiveTriangulationPairIndex;
+	triangulationPairs->insert(positionItr, pair);
+	activeTriangulationPair = pair;
+
+	// The pair has no points yet, so we don't need to update the triangulation.
+
+	return pair->getID();
+}
+
+void LinkMappingVersion::addAutogeneratedLink(const std::string& srcProvinceID, const std::string& tgtProvinceID)
+{
+	// Try to find an existing link for the source province.
+	std::shared_ptr<LinkMapping> link = getLinkForSourceProvince(srcProvinceID);
+
+	// If not found, try to find an existing link for the target province.
+	if (!link)
+	{
+		link = getLinkForTargetProvince(tgtProvinceID);
+	}
+
+	// If still not found, create a new link.
+	if (!link)
+	{
+		[[maybe_unused]] const auto linkID = addRawLink(true);
+		link = getActiveLink();
+	}
+
+	// Add the provinces to the link.
+	link->addSource(srcProvinceID);
+	link->addTarget(tgtProvinceID);
+
+	removeUnmappedSourceByID(srcProvinceID);
+	removeUnmappedTargetByID(tgtProvinceID);
+}
+
 void LinkMappingVersion::moveActiveLinkUp() const
 {
 	if (activeLink)
@@ -262,6 +367,20 @@ void LinkMappingVersion::moveActiveLinkUp() const
 			if (*link == *activeLink && counter > 0)
 			{
 				std::swap((*links)[counter], (*links)[counter - 1]);
+				break;
+			}
+			++counter;
+		}
+	}
+
+	if (activeTriangulationPair)
+	{
+		size_t counter = 0;
+		for (const auto& pair: *triangulationPairs)
+		{
+			if (*pair == *activeTriangulationPair && counter > 0)
+			{
+				std::swap((*triangulationPairs)[counter], (*triangulationPairs)[counter - 1]);
 				break;
 			}
 			++counter;
@@ -284,6 +403,26 @@ void LinkMappingVersion::moveActiveLinkDown() const
 			++counter;
 		}
 	}
+
+	if (activeTriangulationPair)
+	{
+		size_t counter = 0;
+		for (const auto& pair: *triangulationPairs)
+		{
+			if (*pair == *activeTriangulationPair && counter < triangulationPairs->size() - 1)
+			{
+				std::swap((*triangulationPairs)[counter], (*triangulationPairs)[counter + 1]);
+				break;
+			}
+			++counter;
+		}
+	}
+}
+
+void LinkMappingVersion::deleteLinkByID(const int theID)
+{
+	activateLinkByID(theID);
+	deleteActiveLink();
 }
 
 bool LinkMappingVersion::operator==(const LinkMappingVersion& rhs) const
@@ -306,16 +445,11 @@ void LinkMappingVersion::generateUnmapped() const
 	}
 	for (const auto& [id, province]: sourceDefs->getProvinces())
 	{
-		// normal provinces have a mapdata name, at least. Plenty of unnamed reserve provinces we don't need.
-		if (province->mapDataName.empty())
-			continue;
 		if (!mappedSources.contains(id))
 			unmappedSources->emplace_back(province);
 	}
 	for (const auto& [id, province]: targetDefs->getProvinces())
 	{
-		if (province->mapDataName.empty())
-			continue;
 		if (!mappedTargets.contains(id))
 			unmappedTargets->emplace_back(province);
 	}
@@ -323,7 +457,7 @@ void LinkMappingVersion::generateUnmapped() const
 							  << " unmapped target provinces.";
 }
 
-Mapping LinkMappingVersion::isProvinceMapped(const std::string& provinceID, bool isSource) const
+Mapping LinkMappingVersion::isProvinceMapped(const std::string& provinceID, const bool isSource) const
 {
 	if (isSource)
 	{
@@ -346,4 +480,36 @@ Mapping LinkMappingVersion::isProvinceMapped(const std::string& provinceID, bool
 					return Mapping::MAPPED;
 	}
 	return Mapping::FAIL;
+}
+
+const std::shared_ptr<LinkMapping>& LinkMappingVersion::getLinkForSourceProvince(const std::string& sourceProvinceID) const
+{
+	static const std::shared_ptr<LinkMapping> nullLink = nullptr;
+
+	for (const auto& province: *unmappedSources)
+		if (province->ID == sourceProvinceID)
+			return nullLink;
+
+	for (const auto& link: *links)
+		for (const auto& province: link->getSources())
+			if (province->ID == sourceProvinceID)
+				return link;
+
+	return nullLink;
+}
+
+const std::shared_ptr<LinkMapping>& LinkMappingVersion::getLinkForTargetProvince(const std::string& targetProvinceID) const
+{
+	static const std::shared_ptr<LinkMapping> nullLink = nullptr;
+
+	for (const auto& province: *unmappedTargets)
+		if (province->ID == targetProvinceID)
+			return nullLink;
+
+	for (const auto& link: *links)
+		for (const auto& province: link->getTargets())
+			if (province->ID == targetProvinceID)
+				return link;
+
+	return nullLink;
 }

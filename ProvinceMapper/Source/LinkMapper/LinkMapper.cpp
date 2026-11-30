@@ -1,11 +1,11 @@
 #include "LinkMapper.h"
-#include "CommonRegexes.h"
-#include "Log.h"
-#include "ParserHelpers.h"
 #include "Provinces/Province.h"
+#include <CommonRegexes.h>
+#include <Log.h>
+#include <ParserHelpers.h>
 #include <fstream>
 
-void LinkMapper::loadMappings(const std::string& linksFileString,
+void LinkMapper::loadMappings(const std::filesystem::path& linksFile,
 	 std::shared_ptr<DefinitionsInterface> theSourceDefs,
 	 std::shared_ptr<DefinitionsInterface> theTargetDefs,
 	 std::string theSourceToken,
@@ -17,8 +17,8 @@ void LinkMapper::loadMappings(const std::string& linksFileString,
 	targetToken = std::move(theTargetToken);
 
 	registerKeys();
-	std::stringstream linksStream(linksFileString);
-	parseStream(linksStream);
+	if (!linksFile.empty())
+		parseFile(linksFile);
 	clearRegisteredKeywords();
 	if (versions.empty())
 	{
@@ -41,7 +41,7 @@ void LinkMapper::registerKeys()
 	registerRegex(commonItems::catchallRegex, commonItems::ignoreItem);
 }
 
-void LinkMapper::exportMappings(const std::string& linksFile) const
+void LinkMapper::exportMappings(const std::filesystem::path& linksFile) const
 {
 	std::ofstream linkFile(linksFile);
 	for (const auto& version: versions)
@@ -57,16 +57,36 @@ void LinkMapper::deactivateLink() const
 		activeVersion->deactivateLink();
 }
 
+void LinkMapper::deactivateTriangulationPair() const
+{
+	if (activeVersion)
+		activeVersion->deactivateTriangulationPair();
+}
+
 void LinkMapper::activateLinkByIndex(const int row) const
 {
 	if (activeVersion)
 		activeVersion->activateLinkByIndex(row);
 }
 
+void LinkMapper::activateTriangulationPairByIndex(const int row) const
+{
+	if (activeVersion)
+	{
+		activeVersion->activateTriangulationPairByIndex(row);
+	}
+}
+
 void LinkMapper::activateLinkByID(const int ID) const
 {
 	if (activeVersion)
 		activeVersion->activateLinkByID(ID);
+}
+
+void LinkMapper::activateTriangulationPairByID(const int ID) const
+{
+	if (activeVersion)
+		activeVersion->activateTriangulationPairByID(ID);
 }
 
 std::optional<int> LinkMapper::toggleProvinceByID(const std::string& provinceID, const bool isSource) const
@@ -91,6 +111,12 @@ void LinkMapper::deleteActiveLink() const
 		activeVersion->deleteActiveLink();
 }
 
+void LinkMapper::deleteActiveTriangulationPair() const
+{
+	if (activeVersion)
+		activeVersion->deleteActiveTriangulationPair();
+}
+
 std::optional<int> LinkMapper::addRawLink() const
 {
 	if (activeVersion)
@@ -103,6 +129,14 @@ std::optional<int> LinkMapper::addRawComment() const
 {
 	if (activeVersion)
 		return activeVersion->addRawComment();
+	else
+		return std::nullopt;
+}
+
+std::optional<int> LinkMapper::addRawTriangulationPair() const
+{
+	if (activeVersion)
+		return activeVersion->addRawTriangulationPair();
 	else
 		return std::nullopt;
 }

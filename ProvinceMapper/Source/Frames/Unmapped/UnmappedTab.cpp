@@ -1,9 +1,10 @@
 #include "UnmappedTab.h"
 #include "Frames/Images/ImageCanvas.h"
 #include "Frames/Links/LinksTab.h"
+#include "Frames/Links/ProvinceMappingsGrid.h"
+#include "Frames/Links/TriangulationPairsGrid.h"
 #include "Frames/MainFrame.h"
 #include "LinkMapper/LinkMappingVersion.h"
-#include "Log.h"
 #include "Provinces/Province.h"
 #include <ranges>
 
@@ -37,32 +38,21 @@ UnmappedTab::UnmappedTab(wxWindow* parent, std::shared_ptr<LinkMappingVersion> t
 
 const std::vector<std::shared_ptr<Province>> UnmappedTab::getRelevantProvinces() const
 {
-	std::vector<std::shared_ptr<Province>> relevantProvinces;
-	if (selector == ImageTabSelector::SOURCE)
-		relevantProvinces = *version->getUnmappedSources();
-	else
-		relevantProvinces = *version->getUnmappedTargets();
+	const auto& unmappedProvinces = selector == ImageTabSelector::SOURCE ?
+		*version->getUnmappedSources() :
+		*version->getUnmappedTargets();
 
-	if (excludeWaterProvinces)
+	std::vector<std::shared_ptr<Province>> relevantProvs;
+	relevantProvs.reserve(unmappedProvinces.size());
+	for (const auto& province: unmappedProvinces)
 	{
-		std::vector<std::shared_ptr<Province>> filteredProvinces;
-		for (auto &p : relevantProvinces | std::views::filter([](std::shared_ptr<Province> p){ return !p->isWater(); })) {
-			filteredProvinces.push_back(p);
-		}
-		relevantProvinces = filteredProvinces;
+		if (excludeWaterProvinces && province->isWater())
+			continue;
+		if (excludeImpassablesAndWastelands && province->isImpassableOrWasteland())
+			continue;
+		relevantProvs.push_back(province);
 	}
-	if (excludeImpassables)
-	{
-		std::vector<std::shared_ptr<Province>> filteredProvinces;
-		for (auto &p : relevantProvinces | std::views::filter([](std::shared_ptr<Province> p){ return !p->isImpassable(); })) {
-			filteredProvinces.push_back(p);
-		}
-		relevantProvinces = filteredProvinces;
-	}
-
-	return relevantProvinces;
-
-	
+	return relevantProvs;
 }
 
 void UnmappedTab::redrawGrid()
@@ -139,9 +129,15 @@ void UnmappedTab::onKeyDown(wxKeyEvent& event)
 		case WXK_F5:
 			stageSave();
 			break;
+		case WXK_F6:
+			stageAddTriangulationPair();
+			break;
+		case WXK_F7:
+			stageAutogenerateMappings();
+			break;
 		case WXK_DELETE:
 		case WXK_NUMPAD_DELETE:
-			stageDeleteLink();
+			stageDeleteLinkOrTriangulationPair();
 			break;
 		case WXK_NUMPAD_SUBTRACT:
 			stageMoveUp();
@@ -166,10 +162,10 @@ void UnmappedTab::stageAddComment() const
 	eventListener->QueueEvent(evt->Clone());
 }
 
-void UnmappedTab::stageDeleteLink() const
+void UnmappedTab::stageDeleteLinkOrTriangulationPair() const
 {
 	// Do nothing unless working on active link. Don't want accidents here.
-	const auto* evt = new wxCommandEvent(wxEVT_DELETE_ACTIVE_LINK);
+	const auto* evt = new wxCommandEvent(wxEVT_DELETE_ACTIVE_LINK_OR_TRIANGULATION_PAIR);
 	eventListener->QueueEvent(evt->Clone());
 }
 
@@ -194,6 +190,18 @@ void UnmappedTab::stageSave() const
 void UnmappedTab::stageAddLink() const
 {
 	const auto* evt = new wxCommandEvent(wxEVT_ADD_LINK);
+	eventListener->QueueEvent(evt->Clone());
+}
+
+void UnmappedTab::stageAddTriangulationPair() const
+{
+	const auto* evt = new wxCommandEvent(wxEVT_ADD_TRIANGULATION_PAIR);
+	eventListener->QueueEvent(evt->Clone());
+}
+
+void UnmappedTab::stageAutogenerateMappings() const
+{
+	const auto* evt = new wxCommandEvent(wxEVT_AUTOGENERATE_MAPPINGS);
 	eventListener->QueueEvent(evt->Clone());
 }
 
@@ -253,9 +261,9 @@ void UnmappedTab::setExcludeWaterProvinces(bool excludeWaterProvinces)
 	redrawGrid();
 }
 
-void UnmappedTab::setExcludeImpassables(bool excludeImpassables)
+void UnmappedTab::setExcludeImpassablesAndWastelands(bool excludeImpassablesAndWastelands)
 {
-	this->excludeImpassables = excludeImpassables;
+	this->excludeImpassablesAndWastelands = excludeImpassablesAndWastelands;
 	redrawGrid();
 }
 

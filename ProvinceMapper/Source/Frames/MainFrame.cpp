@@ -1,21 +1,24 @@
 #include "MainFrame.h"
 #include "CommonFunctions.h"
 #include "Definitions/Definitions.h"
+#include "Definitions/EU5Definitions.h"
 #include "Definitions/Vic3Definitions.h"
 #include "Images/ImageCanvas.h"
 #include "Images/ImageFrame.h"
 #include "Links/DialogComment.h"
 #include "Links/LinksFrame.h"
-#include "Log.h"
-#include "OSCompatibilityLayer.h"
+#include "Links/ProvinceMappingsGrid.h"
+#include "Links/TriangulationPairsGrid.h"
 #include "PixelReader/PixelReader.h"
-#include "Provinces/Province.h"
+#include "Search/SearchFrame.h"
 #include "Unmapped/UnmappedFrame.h"
 #include "Unmapped/UnmappedTab.h"
-#include "wx/splitter.h"
+#include <Log.h>
+#include <OSCompatibilityLayer.h>
 #include <fstream>
 #include <wx/filepicker.h>
 #include <wx/rawbmp.h>
+#include <wx/splitter.h>
 
 wxDEFINE_EVENT(wxMENU_ADD_COMMENT, wxCommandEvent);
 wxDEFINE_EVENT(wxMENU_ADD_VERSION, wxCommandEvent);
@@ -24,6 +27,7 @@ wxDEFINE_EVENT(wxMENU_DELETE_VERSION, wxCommandEvent);
 wxDEFINE_EVENT(wxMENU_RENAME_VERSION, wxCommandEvent);
 wxDEFINE_EVENT(wxMENU_SHOW_TOOLBAR, wxCommandEvent);
 wxDEFINE_EVENT(wxMENU_SHOW_UNMAPPED, wxCommandEvent);
+wxDEFINE_EVENT(wxMENU_SHOW_SEARCH, wxCommandEvent);
 
 MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& size):
 	 wxFrame(nullptr, wxID_ANY, title, pos, size, wxDEFAULT_FRAME_STYLE | wxTAB_TRAVERSAL)
@@ -33,7 +37,9 @@ MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& si
 	Bind(wxEVT_MENU, &MainFrame::onSupportUs, this, wxID_NETWORK);
 	Bind(wxEVT_MENU, &MainFrame::onSaveLinks, this, wxID_SAVE);
 	Bind(wxEVT_MENU, &MainFrame::onLinksAddLink, this, wxEVT_ADD_LINK);
-	Bind(wxEVT_MENU, &MainFrame::onDeleteActiveLink, this, wxEVT_DELETE_ACTIVE_LINK);
+	Bind(wxEVT_MENU, &MainFrame::onLinksAddTriangulationPair, this, wxEVT_ADD_TRIANGULATION_PAIR);
+	Bind(wxEVT_MENU, &MainFrame::onAutogenerateMappings, this, wxEVT_AUTOGENERATE_MAPPINGS);
+	Bind(wxEVT_MENU, &MainFrame::onDeleteActiveLinkOrTriangulationPair, this, wxEVT_DELETE_ACTIVE_LINK_OR_TRIANGULATION_PAIR);
 	Bind(wxEVT_MENU, &MainFrame::onLinksAddComment, this, wxMENU_ADD_COMMENT);
 	Bind(wxEVT_MENU, &MainFrame::onVersionsAddVersion, this, wxMENU_ADD_VERSION);
 	Bind(wxEVT_MENU, &MainFrame::onVersionsCopyVersion, this, wxMENU_COPY_VERSION);
@@ -45,15 +51,22 @@ MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& si
 	Bind(wxEVT_MENU, &MainFrame::onLinksMoveVersionRight, this, wxEVT_MOVE_ACTIVE_VERSION_RIGHT);
 	Bind(wxEVT_MENU, &MainFrame::onShowToolbar, this, wxMENU_SHOW_TOOLBAR);
 	Bind(wxEVT_MENU, &MainFrame::onShowUnmapped, this, wxMENU_SHOW_UNMAPPED);
+	Bind(wxEVT_MENU, &MainFrame::onShowSearch, this, wxMENU_SHOW_SEARCH);
 
 	Bind(wxEVT_DEACTIVATE_LINK, &MainFrame::onDeactivateLink, this);
+	Bind(wxEVT_DEACTIVATE_TRIANGULATION_PAIR, &MainFrame::onDeactivateTriangulationPair, this);
 	Bind(wxEVT_DELETE_ACTIVE_LINK, &MainFrame::onDeleteActiveLink, this);
+	Bind(wxEVT_DELETE_ACTIVE_TRIANGULATION_PAIR, &MainFrame::onDeleteActiveTriangulationPair, this);
+	Bind(wxEVT_DELETE_ACTIVE_LINK_OR_TRIANGULATION_PAIR, &MainFrame::onDeleteActiveLinkOrTriangulationPair, this);
 	Bind(wxEVT_SELECT_LINK_BY_INDEX, &MainFrame::onActivateLinkByIndex, this);
 	Bind(wxEVT_HIGHLIGHT_REGION, &MainFrame::onHighlightRegion, this);
 	Bind(wxEVT_DISABLE_REGION_HIGHLIGHT, &MainFrame::clearRegionHighlight, this);
+	Bind(wxEVT_SELECT_TRIANGULATION_PAIR_BY_INDEX, &MainFrame::onActivateTriangulationPairByIndex, this);
 	Bind(wxEVT_SELECT_LINK_BY_ID, &MainFrame::onActivateLinkByID, this);
+	Bind(wxEVT_SELECT_TRIANGULATION_PAIR_BY_ID, &MainFrame::onActivateTriangulationPairByID, this);
 	Bind(wxEVT_TOGGLE_PROVINCE, &MainFrame::onToggleProvince, this);
 	Bind(wxEVT_CENTER_MAP, &MainFrame::onCenterMap, this);
+	Bind(wxEVT_CENTER_MAP_TO_TRIANGULATION_PAIR, &MainFrame::onCenterMapToTriangulationPair, this);
 	Bind(wxEVT_ADD_COMMENT, &MainFrame::onAddComment, this);
 	Bind(wxEVT_UPDATE_NAME, &MainFrame::onRenameVersion, this);
 	Bind(wxEVT_NOTEBOOK_PAGE_CHANGED, &MainFrame::onChangeTab, this);
@@ -61,9 +74,12 @@ MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& si
 	Bind(wxEVT_MOVE_ACTIVE_LINK_DOWN, &MainFrame::onLinksMoveDown, this);
 	Bind(wxEVT_SAVE_LINKS, &MainFrame::onSaveLinks, this);
 	Bind(wxEVT_ADD_LINK, &MainFrame::onLinksAddLink, this);
+	Bind(wxEVT_ADD_TRIANGULATION_PAIR, &MainFrame::onLinksAddTriangulationPair, this);
+	Bind(wxEVT_AUTOGENERATE_MAPPINGS, &MainFrame::onAutogenerateMappings, this);
 	Bind(wxEVT_MOVE_ACTIVE_VERSION_LEFT, &MainFrame::onLinksMoveVersionLeft, this);
 	Bind(wxEVT_MOVE_ACTIVE_VERSION_RIGHT, &MainFrame::onLinksMoveVersionRight, this);
 	Bind(wxEVT_PROVINCE_CENTER_MAP, &MainFrame::onCenterProvince, this);
+	Bind(wxEVT_REFRESH_ACTIVE_TRIANGULATION_PAIR, &MainFrame::onRefreshActiveTriangulationPair, this);
 }
 
 void MainFrame::initFrame()
@@ -126,10 +142,22 @@ void MainFrame::initFrame()
 	linkFilePicker->Bind(wxEVT_FILEPICKER_CHANGED, &MainFrame::onPathChanged, this);
 	linkFileStatus = new wxWindow(holderPanel, wxID_ANY, wxDefaultPosition, wxSize(15, 15));
 
+	// Ditch adjacencies check
+	ditchCheck = new wxCheckBox(holderPanel, 0, "Ditch Adjacencies?", wxDefaultPosition, wxDefaultSize, wxCHK_2STATE, wxDefaultValidator);
+	if (configuration->isDitchAdjacencies())
+		ditchCheck->SetValue(true);
+	ditchCheck->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& event) {
+		if (ditchCheck->GetValue())
+			configuration->setDitchAdjacencies(true);
+		else
+			configuration->setDitchAdjacencies(false);
+		configuration->save();
+	});
+
 	sizer->Add(linkFileText, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
 	sizer->Add(linkFilePicker, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
 	sizer->Add(linkFileStatus, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
-	sizer->AddStretchSpacer(0);
+	sizer->Add(ditchCheck, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
 
 	// Source Token
 	auto* sourceTokenText = new wxStaticText(holderPanel, wxID_ANY, "Source Token", wxDefaultPosition);
@@ -137,10 +165,28 @@ void MainFrame::initFrame()
 	sourceTokenField->Bind(wxEVT_TEXT, &MainFrame::onTokenChanged, this);
 	sourceTokenStatus = new wxWindow(holderPanel, wxID_ANY, wxDefaultPosition, wxSize(15, 15));
 
+	// "Generate triangulation pairs for source map corners" check
+	generateTriangulationPairsForSourceMapCornersCheck = new wxCheckBox(holderPanel,
+	 0,
+	 "Generate triangulation pairs\nfor source map corners?",
+		 wxDefaultPosition,
+		 wxDefaultSize,
+		 wxCHK_2STATE,
+		 wxDefaultValidator);
+	if (configuration->isGenerateTriangulationPairsForSourceMapCorners())
+		generateTriangulationPairsForSourceMapCornersCheck->SetValue(true);
+	generateTriangulationPairsForSourceMapCornersCheck->Bind(wxEVT_CHECKBOX, [this](wxCommandEvent& event) {
+		if (generateTriangulationPairsForSourceMapCornersCheck->GetValue())
+			configuration->setGenerateTriangulationPairsForSourceMapCorners(true);
+		else
+			configuration->setGenerateTriangulationPairsForSourceMapCorners(false);
+		configuration->save();
+	});
+
 	sizer->Add(sourceTokenText, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
 	sizer->Add(sourceTokenField, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
 	sizer->Add(sourceTokenStatus, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
-	sizer->AddStretchSpacer(0);
+	sizer->Add(generateTriangulationPairsForSourceMapCornersCheck, wxSizerFlags(0).Align(wxVERTICAL).Border(wxLEFT | wxRIGHT, 5).Center());
 
 	// Target Token
 	auto* targetTokenText = new wxStaticText(holderPanel, wxID_ANY, "Target Token", wxDefaultPosition);
@@ -172,29 +218,26 @@ void MainFrame::initFrame()
 
 void MainFrame::populateFrame()
 {
-	std::string path;
-	std::wstring path16;
+	std::filesystem::path path;
 
 	// Source path
 	if (configuration->getSourceDir())
 	{
 		path = *configuration->getSourceDir();
-		path16 = commonItems::convertUTF8ToUTF16(path);
 	}
-	sourceDirPicker->SetPath(path16);
-	sourceDirPicker->SetInitialDirectory(path16);
-	auto bootEvent0 = wxFileDirPickerEvent(wxEVT_FILEPICKER_CHANGED, this, 0, path16);
+	sourceDirPicker->SetPath(path.string());
+	sourceDirPicker->SetInitialDirectory(path.string());
+	auto bootEvent0 = wxFileDirPickerEvent(wxEVT_FILEPICKER_CHANGED, this, 0, path.string());
 	onPathChanged(bootEvent0);
 
 	// target path
 	if (configuration->getTargetDir())
 	{
 		path = *configuration->getTargetDir();
-		path16 = commonItems::convertUTF8ToUTF16(path);
 	}
-	targetDirPicker->SetPath(path16);
-	targetDirPicker->SetInitialDirectory(path16);
-	auto bootEvent1 = wxFileDirPickerEvent(wxEVT_FILEPICKER_CHANGED, this, 1, path16);
+	targetDirPicker->SetPath(path.string());
+	targetDirPicker->SetInitialDirectory(path.string());
+	auto bootEvent1 = wxFileDirPickerEvent(wxEVT_FILEPICKER_CHANGED, this, 1, path.string());
 	onPathChanged(bootEvent1);
 
 	// source token
@@ -217,14 +260,12 @@ void MainFrame::populateFrame()
 	if (configuration->getLinkFile())
 	{
 		path = *configuration->getLinkFile();
-		path16 = commonItems::convertUTF8ToUTF16(path);
-		const auto rawFile = trimPath(path);
-		const auto rawPath = path.substr(0, rawFile.size());
-		initialPath = commonItems::convertUTF8ToUTF16(rawPath);
+		const auto rawFile = path.filename();
+		const auto initialPath = path.parent_path();
 	}
-	linkFilePicker->SetPath(path16);
+	linkFilePicker->SetPath(path.string());
 	linkFilePicker->SetInitialDirectory(initialPath);
-	auto bootEvent2 = wxFileDirPickerEvent(wxEVT_FILEPICKER_CHANGED, this, 2, path16);
+	auto bootEvent2 = wxFileDirPickerEvent(wxEVT_FILEPICKER_CHANGED, this, 2, path.string());
 	onPathChanged(bootEvent2);
 }
 
@@ -245,7 +286,9 @@ void MainFrame::initLinksFrame()
 	auto* linksDropDown = new wxMenu;
 	linksDropDown->Append(wxEVT_ADD_LINK, "Add Link [F3]\tCtrl-L");
 	linksDropDown->Append(wxMENU_ADD_COMMENT, "Add Comment [F4]\tCtrl-C");
-	linksDropDown->Append(wxEVT_DELETE_ACTIVE_LINK, "Delete Selected [Del]\tCtrl-D");
+	linksDropDown->Append(wxEVT_ADD_TRIANGULATION_PAIR, "Add Triangulation Point Pair [F6]");
+	linksDropDown->Append(wxEVT_AUTOGENERATE_MAPPINGS, "Autogenerate mappings from triangulation pairs [F7]");
+	linksDropDown->Append(wxEVT_DELETE_ACTIVE_LINK_OR_TRIANGULATION_PAIR, "Delete Selected [Del]\tCtrl-D");
 	linksDropDown->Append(wxEVT_MOVE_ACTIVE_LINK_UP, "Move Selected Up\tNum -");
 	linksDropDown->Append(wxEVT_MOVE_ACTIVE_LINK_DOWN, "Move Selected Down\tNum +");
 	auto* versionsDropDown = new wxMenu;
@@ -292,9 +335,16 @@ void MainFrame::initImageFrame()
 
 	std::optional<LocalizationMapper::LocType> vic3SideloadStates;
 
-	if (commonItems::DoesFileExist(*configuration->getSourceDir() + "/definition.csv"))
+	if (commonItems::DoesFileExist(*configuration->getSourceDir() / "definition.csv"))
 	{
 		auto definitions = std::make_shared<Definitions>();
+		definitions->loadDefinitions(*configuration->getSourceDir(), localizationMapper, LocalizationMapper::LocType::SOURCE);
+		sourceDefs = definitions;
+		Log(LogLevel::Info) << "Loaded " << sourceDefs->getProvinces().size() << " source provinces.";
+	}
+	else if (commonItems::DoesFileExist(*configuration->getSourceDir() / "definitions.txt"))
+	{
+		auto definitions = std::make_shared<EU5Definitions>();
 		definitions->loadDefinitions(*configuration->getSourceDir(), localizationMapper, LocalizationMapper::LocType::SOURCE);
 		sourceDefs = definitions;
 		Log(LogLevel::Info) << "Loaded " << sourceDefs->getProvinces().size() << " source provinces.";
@@ -307,9 +357,16 @@ void MainFrame::initImageFrame()
 		Log(LogLevel::Info) << "Loaded Vic3 source provinces.";
 	}
 
-	if (commonItems::DoesFileExist(*configuration->getTargetDir() + "/definition.csv"))
+	if (commonItems::DoesFileExist(*configuration->getTargetDir() / "definition.csv"))
 	{
 		auto definitions = std::make_shared<Definitions>();
+		definitions->loadDefinitions(*configuration->getTargetDir(), localizationMapper, LocalizationMapper::LocType::TARGET);
+		targetDefs = definitions;
+		Log(LogLevel::Info) << "Loaded " << targetDefs->getProvinces().size() << " target provinces.";
+	}
+	else if (commonItems::DoesFileExist(*configuration->getTargetDir() / "definitions.txt"))
+	{
+		auto definitions = std::make_shared<EU5Definitions>();
 		definitions->loadDefinitions(*configuration->getTargetDir(), localizationMapper, LocalizationMapper::LocType::TARGET);
 		targetDefs = definitions;
 		Log(LogLevel::Info) << "Loaded " << targetDefs->getProvinces().size() << " target provinces.";
@@ -326,25 +383,67 @@ void MainFrame::initImageFrame()
 	wxLogNull AD; // disable warning about proprietary and thus unsupported sRGB profiles in PDX PNGs.
 	sourceImg = new wxImage();
 	sourceRiversImg = new wxImage();
-	if (commonItems::DoesFileExist(*configuration->getSourceDir() + "/provinces.png"))
-		sourceImg->LoadFile(*configuration->getSourceDir() + "/provinces.png");
-	else if (commonItems::DoesFileExist(*configuration->getSourceDir() + "/provinces.bmp"))
-		sourceImg->LoadFile(*configuration->getSourceDir() + "/provinces.bmp");
-	if (commonItems::DoesFileExist(*configuration->getSourceDir() + "/rivers.png"))
-		sourceRiversImg->LoadFile(*configuration->getSourceDir() + "/rivers.png");
-	else if (commonItems::DoesFileExist(*configuration->getSourceDir() + "/rivers.bmp"))
-		sourceRiversImg->LoadFile(*configuration->getSourceDir() + "/rivers.bmp");
+	sourceHeightmapImg = new wxImage();
+	if (commonItems::DoesFileExist(*configuration->getSourceDir() / "provinces.png"))
+		sourceImg->LoadFile(configuration->getSourceDir()->string() + "/provinces.png");
+	else if (commonItems::DoesFileExist(*configuration->getSourceDir() / "provinces.bmp"))
+		sourceImg->LoadFile(configuration->getSourceDir()->string() + "/provinces.bmp");
+	else if (commonItems::DoesFileExist(*configuration->getSourceDir() / "locations.png"))
+		sourceImg->LoadFile(configuration->getSourceDir()->string() + "/locations.png");
+	if (commonItems::DoesFileExist(*configuration->getSourceDir() / "rivers.png"))
+		sourceRiversImg->LoadFile(configuration->getSourceDir()->string() + "/rivers.png");
+	else if (commonItems::DoesFileExist(*configuration->getSourceDir() / "rivers.bmp"))
+		sourceRiversImg->LoadFile(configuration->getSourceDir()->string() + "/rivers.bmp");
+   	if (commonItems::DoesFileExist(*configuration->getSourceDir() / "heightmap.png"))
+		sourceHeightmapImg->LoadFile(configuration->getSourceDir()->string() + "/heightmap.png");
+	if (sourceHeightmapImg->IsOk() && sourceImg->IsOk())
+	{
+		const auto heightmapSize = sourceHeightmapImg->GetSize();
+		const auto mapSize = sourceImg->GetSize();
+		if (heightmapSize != mapSize)
+		{
+			const auto widthMultiple = heightmapSize.GetWidth() % mapSize.GetWidth() == 0;
+			const auto heightMultiple = heightmapSize.GetHeight() % mapSize.GetHeight() == 0;
+			if (widthMultiple && heightMultiple)
+			{
+				Log(LogLevel::Info) << "Scaling source heightmap from " << heightmapSize.GetWidth() << "x" << heightmapSize.GetHeight() << " down to "
+					 << mapSize.GetWidth() << "x" << mapSize.GetHeight() << '.';
+				sourceHeightmapImg->Rescale(mapSize.GetWidth(), mapSize.GetHeight(), wxIMAGE_QUALITY_HIGH);
+			}
+		}
+	}
 
 	targetImg = new wxImage();
 	targetRiversImg = new wxImage();
-	if (commonItems::DoesFileExist(*configuration->getTargetDir() + "/provinces.png"))
-		targetImg->LoadFile(*configuration->getTargetDir() + "/provinces.png");
-	else if (commonItems::DoesFileExist(*configuration->getTargetDir() + "/provinces.bmp"))
-		targetImg->LoadFile(*configuration->getTargetDir() + "/provinces.bmp");
-	if (commonItems::DoesFileExist(*configuration->getTargetDir() + "/rivers.png"))
-		targetRiversImg->LoadFile(*configuration->getTargetDir() + "/rivers.png");
-	else if (commonItems::DoesFileExist(*configuration->getTargetDir() + "/rivers.bmp"))
-		targetRiversImg->LoadFile(*configuration->getTargetDir() + "/rivers.bmp");
+	targetHeightmapImg = new wxImage();
+	if (commonItems::DoesFileExist(*configuration->getTargetDir() / "provinces.png"))
+		targetImg->LoadFile(configuration->getTargetDir()->string() + "/provinces.png");
+	else if (commonItems::DoesFileExist(*configuration->getTargetDir() / "provinces.bmp"))
+		targetImg->LoadFile(configuration->getTargetDir()->string() + "/provinces.bmp");
+	else if (commonItems::DoesFileExist(*configuration->getTargetDir() / "locations.png"))
+		targetImg->LoadFile(configuration->getTargetDir()->string() + "/locations.png");
+	if (commonItems::DoesFileExist(*configuration->getTargetDir() / "rivers.png"))
+		targetRiversImg->LoadFile(configuration->getTargetDir()->string() + "/rivers.png");
+	else if (commonItems::DoesFileExist(*configuration->getTargetDir() / "rivers.bmp"))
+		targetRiversImg->LoadFile(configuration->getTargetDir()->string() + "/rivers.bmp");
+	if (commonItems::DoesFileExist(*configuration->getTargetDir() / "heightmap.png"))
+		targetHeightmapImg->LoadFile(configuration->getTargetDir()->string() + "/heightmap.png");
+	if (targetHeightmapImg->IsOk() && targetImg->IsOk())
+	{
+		const auto heightmapSize = targetHeightmapImg->GetSize();
+		const auto mapSize = targetImg->GetSize();
+		if (heightmapSize != mapSize)
+		{
+			const auto widthMultiple = heightmapSize.GetWidth() % mapSize.GetWidth() == 0;
+			const auto heightMultiple = heightmapSize.GetHeight() % mapSize.GetHeight() == 0;
+			if (widthMultiple && heightMultiple)
+			{
+				Log(LogLevel::Info) << "Scaling target heightmap from " << heightmapSize.GetWidth() << "x" << heightmapSize.GetHeight() << " down to "
+					 << mapSize.GetWidth() << "x" << mapSize.GetHeight() << '.';
+				targetHeightmapImg->Rescale(mapSize.GetWidth(), mapSize.GetHeight(), wxIMAGE_QUALITY_HIGH);
+			}
+		}
+	}
 
 	mergeRivers();
 
@@ -355,11 +454,11 @@ void MainFrame::initImageFrame()
 
 	// Multithreading where it counts!
 	auto* const pixelReader = new PixelReader(this);
-	pixelReader->prepare(sourceImg, sourceDefs);
+	pixelReader->prepare(sourceImg, sourceDefs, configuration->isDitchAdjacencies());
 	pixelReader->Create();
 	pixelReader->Run();
 	auto* const pixelReader2 = new PixelReader(this);
-	pixelReader2->prepare(targetImg, targetDefs);
+	pixelReader2->prepare(targetImg, targetDefs, configuration->isDitchAdjacencies());
 	pixelReader2->Create();
 	pixelReader2->Run();
 
@@ -371,10 +470,17 @@ void MainFrame::initImageFrame()
 	else if (vic3SideloadStates == LocalizationMapper::LocType::TARGET)
 		targetDefs->loadLocalizations(localizationMapper, LocalizationMapper::LocType::TARGET);
 
-	sourceDefs->ditchAdjacencies("source_adjacencies.txt");
-	targetDefs->ditchAdjacencies("target_adjacencies.txt");
+	if (configuration->isDitchAdjacencies())
+	{
+		sourceDefs->ditchAdjacencies("source_adjacencies.txt");
+		targetDefs->ditchAdjacencies("target_adjacencies.txt");
+	}
+	else
+	{
+		Log(LogLevel::Info) << "Not ditching adjacencies.";
+	}
 
-	linkMapper.loadMappings(linksFileString, sourceDefs, targetDefs, *configuration->getSourceToken(), *configuration->getTargetToken());
+	linkMapper.loadMappings(linksFile, sourceDefs, targetDefs, *configuration->getSourceToken(), *configuration->getTargetToken());
 	const auto& activeLinks = linkMapper.getActiveVersion()->getLinks();
 	Log(LogLevel::Info) << "Loaded " << activeLinks->size() << " active links.";
 
@@ -385,24 +491,56 @@ void MainFrame::initImageFrame()
 	if (configuration->getImageFrameSize())
 		size = wxSize(configuration->getImageFrameSize()->x, configuration->getImageFrameSize()->y);
 	const auto maximize = configuration->isImageFrameMaximized();
-	imageFrame = new ImageFrame(this, position, size, linkMapper.getActiveVersion(), sourceImg, targetImg, sourceDefs, targetDefs, configuration);
+	imageFrame = new ImageFrame(this,
+		 position,
+		 size,
+		 linkMapper.getActiveVersion(),
+		 sourceImg,
+		 sourceHeightmapImg,
+		 targetImg,
+		 targetHeightmapImg,
+		 sourceDefs,
+		 targetDefs,
+		 configuration);
 
 	auto* menuDropDown = new wxMenu;
 	menuDropDown->Append(wxID_REVERT, "Toggle Orientation");
 	menuDropDown->Append(wxID_BOLD, "Toggle The Shade");
+	menuDropDown->Append(ID_TOGGLE_HEIGHTMAP, "Toggle Heightmap");
+	menuDropDown->Append(wxID_VIEW_SMALLICONS, "Toggle the Triangulation Mesh");
 	auto* toolbarDropDown = new wxMenu;
 	toolbarDropDown->Append(wxMENU_SHOW_TOOLBAR, "Show Toolbar");
 	auto* unmappedDropDown = new wxMenu;
 	unmappedDropDown->Append(wxMENU_SHOW_UNMAPPED, "Show Unmapped Provinces");
+	auto* searchDropDown = new wxMenu;
+	searchDropDown->Append(wxMENU_SHOW_SEARCH, "Show Search Window");
 	auto* imageMenuBar = new wxMenuBar;
 	imageMenuBar->Append(menuDropDown, "&Image");
 	imageMenuBar->Append(toolbarDropDown, "&Toolbar");
 	imageMenuBar->Append(unmappedDropDown, "&Unmapped");
+	imageMenuBar->Append(searchDropDown, "&Search");
 	imageFrame->SetMenuBar(imageMenuBar);
 
 	imageFrame->Show();
 	if (maximize)
 		imageFrame->Maximize(true);
+}
+
+void MainFrame::initSearchFrame()
+{
+	auto position = wxDefaultPosition;
+	if (configuration->getSearchFramePos())
+		position = wxPoint(configuration->getSearchFramePos()->x, configuration->getSearchFramePos()->y);
+	auto size = wxSize(300, 900);
+	if (configuration->getSearchFrameSize())
+		size = wxSize(configuration->getSearchFrameSize()->x, configuration->getSearchFrameSize()->y);
+	const auto maximize = configuration->isSearchFrameMaximized();
+	searchFrame = new SearchFrame(this, position, size, linkMapper.getActiveVersion(), configuration);
+
+	if (configuration->isSearchFrameOn())
+		searchFrame->Show();
+	if (maximize)
+		searchFrame->Maximize(true);
 }
 
 void MainFrame::onExit(wxCommandEvent& event)
@@ -426,15 +564,16 @@ void MainFrame::onSupportUs(wxCommandEvent& event)
 
 void MainFrame::onPathChanged(wxFileDirPickerEvent& evt)
 {
-	const auto validPath = commonItems::DoesFolderExist(commonItems::UTF16ToUTF8(evt.GetPath().ToStdWstring()));
-	const auto result = commonItems::UTF16ToUTF8(evt.GetPath().ToStdWstring());
+	const auto validPath = commonItems::DoesFolderExist(std::filesystem::path(commonItems::UTF16ToUTF8(evt.GetPath().ToStdWstring())));
+	const auto result = std::filesystem::path(commonItems::UTF16ToUTF8(evt.GetPath().ToStdWstring()));
 	const auto green = wxColour(130, 250, 130);
 	const auto red = wxColour(250, 130, 130);
 
 	// source path
 	if (evt.GetId() == 0)
 	{
-		if (validPath && (commonItems::DoesFileExist(result + "/provinces.bmp") || commonItems::DoesFileExist(result + "/provinces.png")))
+		if (validPath && (commonItems::DoesFileExist(result / "provinces.bmp") || commonItems::DoesFileExist(result / "provinces.png") ||
+									commonItems::DoesFileExist(result / "locations.png")))
 		{
 			sourceDirStatus->SetBackgroundColour(green);
 			sanity[0] = true;
@@ -449,7 +588,8 @@ void MainFrame::onPathChanged(wxFileDirPickerEvent& evt)
 	// target path
 	else if (evt.GetId() == 1)
 	{
-		if (validPath && (commonItems::DoesFileExist(result + "/provinces.bmp") || commonItems::DoesFileExist(result + "/provinces.png")))
+		if (validPath && (commonItems::DoesFileExist(result / "provinces.bmp") || commonItems::DoesFileExist(result / "provinces.png") ||
+									commonItems::DoesFileExist(result / "locations.png")))
 		{
 			targetDirStatus->SetBackgroundColour(green);
 			sanity[1] = true;
@@ -467,9 +607,10 @@ void MainFrame::onPathChanged(wxFileDirPickerEvent& evt)
 		if (commonItems::DoesFileExist(result))
 		{
 			linkFileStatus->SetBackgroundColour(green);
+			linksFile = result;
 			std::ifstream linksFile(result);
 			if (linksFile.is_open())
-				linksFileString.assign(std::istreambuf_iterator<char>(linksFile), std::istreambuf_iterator<char>());
+				linksFileContents.assign(std::istreambuf_iterator<char>(linksFile), std::istreambuf_iterator<char>());
 			linksFile.close();
 			sanity[2] = true;
 			auto bootEvent3 = wxCommandEvent(wxEVT_NULL, 3);
@@ -481,7 +622,8 @@ void MainFrame::onPathChanged(wxFileDirPickerEvent& evt)
 		{
 			// We allow for nothing.
 			linkFileStatus->SetBackgroundColour(green);
-			linksFileString.clear();
+			linksFile.clear();
+			linksFileContents.clear();
 			sanity[2] = true;
 			auto bootEvent3 = wxCommandEvent(wxEVT_NULL, 3);
 			onTokenChanged(bootEvent3);
@@ -491,7 +633,8 @@ void MainFrame::onPathChanged(wxFileDirPickerEvent& evt)
 		else
 		{
 			linkFileStatus->SetBackgroundColour(red);
-			linksFileString.clear();
+			linksFile.clear();
+			linksFileContents.clear();
 			sanity[2] = false;
 			auto bootEvent3 = wxCommandEvent(wxEVT_NULL, 3);
 			onTokenChanged(bootEvent3);
@@ -515,7 +658,7 @@ void MainFrame::onTokenChanged(const wxCommandEvent& evt)
 	{
 		const auto input = sourceTokenField->GetValue();
 		const auto rawInput = commonItems::UTF16ToUTF8(input.ToStdWstring());
-		if (!rawInput.empty() && rawInput.size() >= 2 && (linksFileString.find(rawInput) != std::string::npos || linksFileString.empty()))
+		if (!rawInput.empty() && rawInput.size() >= 2 && (linksFileContents.find(rawInput) != std::string::npos || linksFileContents.empty()))
 		{
 			sourceTokenStatus->SetBackgroundColour(green);
 			sanity[3] = true;
@@ -532,7 +675,7 @@ void MainFrame::onTokenChanged(const wxCommandEvent& evt)
 	{
 		const auto input = targetTokenField->GetValue();
 		const auto rawInput = commonItems::UTF16ToUTF8(input.ToStdWstring());
-		if (!rawInput.empty() && rawInput.size() >= 2 && (linksFileString.find(rawInput) != std::string::npos || linksFileString.empty()))
+		if (!rawInput.empty() && rawInput.size() >= 2 && (linksFileContents.find(rawInput) != std::string::npos || linksFileContents.empty()))
 		{
 			targetTokenStatus->SetBackgroundColour(green);
 			sanity[4] = true;
@@ -564,6 +707,7 @@ void MainFrame::onStartButton(wxCommandEvent& evt)
 	initImageFrame();
 	initLinksFrame();
 	initUnmappedFrame();
+	initSearchFrame();
 	Hide();
 }
 
@@ -583,14 +727,51 @@ void MainFrame::onDeactivateLink(wxCommandEvent& evt)
 	imageFrame->deactivateLink();
 }
 
+void MainFrame::onDeactivateTriangulationPair(wxCommandEvent& evt)
+{
+	linkMapper.deactivateTriangulationPair();
+	linksFrame->deactivateTriangulationPair();
+	imageFrame->deactivateTriangulationPair();
+}
+
 void MainFrame::onActivateLinkByIndex(const wxCommandEvent& evt)
+{
+	deactivateActiveLinkOrTriangulationPair();
+
+	linkMapper.activateLinkByIndex(evt.GetInt());
+	linksFrame->activateLinkByIndex(evt.GetInt());
+	imageFrame->activateLinkByIndex(evt.GetInt());
+}
+
+void MainFrame::onActivateTriangulationPairByIndex(const wxCommandEvent& evt)
+{
+	deactivateActiveLinkOrTriangulationPair();
+
+	linkMapper.activateTriangulationPairByIndex(evt.GetInt());
+	linksFrame->activateTriangulationPairByIndex(evt.GetInt());
+	imageFrame->activateTriangulationPairByIndex(evt.GetInt());
+}
+
+void MainFrame::deactivateActiveLinkOrTriangulationPair()
 {
 	linkMapper.deactivateLink();
 	linksFrame->deactivateLink();
 	imageFrame->deactivateLink();
-	linkMapper.activateLinkByIndex(evt.GetInt());
-	linksFrame->activateLinkByIndex(evt.GetInt());
-	imageFrame->activateLinkByIndex(evt.GetInt());
+
+	linkMapper.deactivateTriangulationPair();
+	linksFrame->deactivateTriangulationPair();
+	imageFrame->deactivateTriangulationPair();
+}
+
+void MainFrame::onRefreshActiveTriangulationPair(wxCommandEvent& evt)
+{
+	linksFrame->refreshActiveTriangulationPair();
+}
+
+void MainFrame::onAutogenerateMappings(const wxCommandEvent& evt)
+{
+	imageFrame->autogenerateMappings();
+	linksFrame->redrawProvinceLinksGrid();
 }
 
 void MainFrame::onActivateLinkByID(const wxCommandEvent& evt)
@@ -613,6 +794,15 @@ void MainFrame::onHighlightRegion(const wxCommandEvent& evt)
 void MainFrame::clearRegionHighlight(wxCommandEvent& evt)
 {
 	imageFrame->clearRegionHighlight();
+}
+
+void MainFrame::onActivateTriangulationPairByID(const wxCommandEvent& evt)
+{
+	deactivateActiveLinkOrTriangulationPair();
+
+	linkMapper.activateTriangulationPairByID(evt.GetInt());
+	linksFrame->activateTriangulationPairByID(evt.GetInt());
+	imageFrame->activateTriangulationPairByID(evt.GetInt());
 }
 
 void MainFrame::onToggleProvince(const wxCommandEvent& evt)
@@ -667,6 +857,11 @@ void MainFrame::onCenterProvince(const wxCommandEvent& evt)
 	imageFrame->centerProvince(selector, evt.GetString().ToStdString());
 }
 
+void MainFrame::onCenterMapToTriangulationPair(const wxCommandEvent& evt)
+{
+	imageFrame->centerMapToTriangulationPair(evt.GetInt());
+}
+
 void MainFrame::onAddComment(const wxCommandEvent& evt)
 {
 	const auto newLinkID = linkMapper.addCommentByIndex(evt.GetString().ToStdString(), evt.GetInt());
@@ -681,10 +876,34 @@ void MainFrame::onAddComment(const wxCommandEvent& evt)
 void MainFrame::onDeleteActiveLink(wxCommandEvent& evt)
 {
 	// We don't need an ID since this works only on active link.
-	imageFrame->deleteActiveLink(); // images first so it knows which provinces to recolor.
+	imageFrame->deleteActiveLink(); // Images first so it knows which provinces to recolor.
 	linkMapper.deleteActiveLink();
 	linksFrame->deactivateLink();
 	unmappedFrame->refreshList();
+	searchFrame->refreshList();
+}
+
+void MainFrame::onDeleteActiveTriangulationPair(wxCommandEvent& evt)
+{
+	// We don't need an ID since this works only on active pair.
+	linkMapper.deleteActiveTriangulationPair();
+	linksFrame->deactivateTriangulationPair();
+	imageFrame->deleteActiveTriangulationPair();
+}
+
+void MainFrame::onDeleteActiveLinkOrTriangulationPair(wxCommandEvent& evt)
+{
+	const auto& version = linkMapper.getActiveVersion();
+	if (!version)
+		return;
+
+	if (version->getActiveTriangulationPair())
+	{
+		onDeleteActiveTriangulationPair(evt);
+		return;
+	}
+
+	onDeleteActiveLink(evt);
 }
 
 void MainFrame::onLinksAddLink(wxCommandEvent& evt)
@@ -693,8 +912,10 @@ void MainFrame::onLinksAddLink(wxCommandEvent& evt)
 	const auto newLinkID = linkMapper.addRawLink();
 	if (newLinkID)
 	{
+		linksFrame->deactivateTriangulationPair();
 		linksFrame->createLink(*newLinkID);
 		imageFrame->deactivateLink();
+		imageFrame->deactivateTriangulationPair();
 		imageFrame->activateLinkByID(*newLinkID);
 	}
 }
@@ -705,9 +926,25 @@ void MainFrame::onLinksAddComment(wxCommandEvent& evt)
 	const auto newLinkID = linkMapper.addRawComment();
 	if (newLinkID)
 	{
+		linksFrame->deactivateTriangulationPair();
 		linksFrame->createLink(*newLinkID);
 		imageFrame->deactivateLink();
+		imageFrame->deactivateTriangulationPair();
 		imageFrame->activateLinkByID(*newLinkID);
+	}
+}
+
+void MainFrame::onLinksAddTriangulationPair(wxCommandEvent& evt)
+{
+	// This one creates a new triangulation point pair.
+	const auto newPairID = linkMapper.addRawTriangulationPair();
+	if (newPairID)
+	{
+		linksFrame->deactivateLink();
+		linksFrame->createTriangulationPair(*newPairID);
+		imageFrame->deactivateLink();
+		imageFrame->deactivateTriangulationPair();
+		imageFrame->activateTriangulationPairByID(*newPairID);
 	}
 }
 
@@ -774,6 +1011,7 @@ void MainFrame::onVersionsAddVersion(wxCommandEvent& evt)
 	linksFrame->addVersion(newVersion);
 	imageFrame->setVersion(newVersion);
 	unmappedFrame->setVersion(newVersion);
+	searchFrame->setVersion(newVersion);
 }
 
 void MainFrame::onVersionsCopyVersion(wxCommandEvent& evt)
@@ -786,6 +1024,7 @@ void MainFrame::onVersionsCopyVersion(wxCommandEvent& evt)
 	linksFrame->addVersion(newVersion);
 	imageFrame->setVersion(newVersion);
 	unmappedFrame->setVersion(newVersion);
+	searchFrame->setVersion(newVersion);
 }
 
 void MainFrame::onVersionsDeleteVersion(wxCommandEvent& evt)
@@ -798,6 +1037,7 @@ void MainFrame::onVersionsDeleteVersion(wxCommandEvent& evt)
 	linksFrame->deleteActiveAndSwapToVersion(activeVersion);
 	imageFrame->setVersion(activeVersion);
 	unmappedFrame->setVersion(activeVersion);
+	searchFrame->setVersion(activeVersion);
 }
 
 void MainFrame::onVersionsRenameVersion(wxCommandEvent& evt)
@@ -830,6 +1070,7 @@ void MainFrame::onChangeTab(const wxBookCtrlEvent& event)
 	linksFrame->setVersion(activeVersion);
 	imageFrame->setVersion(activeVersion);
 	unmappedFrame->setVersion(activeVersion);
+	searchFrame->setVersion(activeVersion);
 }
 
 void MainFrame::onLinksMoveUp(wxCommandEvent& evt)
@@ -866,4 +1107,11 @@ void MainFrame::onShowUnmapped(wxCommandEvent& evt)
 	configuration->setUnmappedFrameOn(true);
 	configuration->save();
 	unmappedFrame->Show();
+}
+
+void MainFrame::onShowSearch(wxCommandEvent& evt)
+{
+	configuration->setSearchFrameOn(true);
+	configuration->save();
+	searchFrame->Show();
 }

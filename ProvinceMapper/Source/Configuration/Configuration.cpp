@@ -1,7 +1,7 @@
 #include "Configuration.h"
-#include "OSCompatibilityLayer.h"
-#include "ParserHelpers.h"
-#include "CommonRegexes.h"
+#include <CommonRegexes.h>
+#include <OSCompatibilityLayer.h>
+#include <ParserHelpers.h>
 #include <fstream>
 
 void Configuration::registerKeys()
@@ -26,6 +26,12 @@ void Configuration::registerKeys()
 	});
 	registerKeyword("reverseTarget", [this](std::istream& theStream) {
 		reverseTarget = commonItems::getString(theStream) == "true";
+	});
+	registerKeyword("ditchAdjacencies", [this](std::istream& theStream) {
+		ditchAdjacencies = commonItems::getString(theStream) == "true";
+	});
+	registerKeyword("generateTriangulationPairsForSourceMapCorners", [this](std::istream& theStream) {
+		_generateTriangulationPairsForSrcMapCorners = commonItems::getString(theStream) == "true";
 	});
 	registerKeyword("imageFramePos", [this](std::istream& theStream) {
 		const auto& theInts = commonItems::getInts(theStream);
@@ -69,6 +75,22 @@ void Configuration::registerKeys()
 	registerKeyword("unmappedFrameOn", [this](std::istream& theStream) {
 		unmappedFrameOn = commonItems::getString(theStream) == "true";
 	});
+	registerKeyword("searchFramePos", [this](std::istream& theStream) {
+		const auto& theInts = commonItems::getInts(theStream);
+		if (theInts.size() == 2)
+			searchFramePos = Rect(theInts[0], theInts[1]);
+	});
+	registerKeyword("searchFrameSize", [this](std::istream& theStream) {
+		const auto& theInts = commonItems::getInts(theStream);
+		if (theInts.size() == 2)
+			searchFrameSize = Rect(theInts[0], theInts[1]);
+	});
+	registerKeyword("searchFrameMaximized", [this](std::istream& theStream) {
+		searchFrameMaximized = commonItems::getString(theStream) == "true";
+	});
+	registerKeyword("searchFrameOn", [this](std::istream& theStream) {
+		searchFrameOn = commonItems::getString(theStream) == "true";
+	});
 	registerKeyword("statusBarPos", [this](std::istream& theStream) {
 		const auto& theInts = commonItems::getInts(theStream);
 		if (theInts.size() == 2)
@@ -83,19 +105,23 @@ void Configuration::registerKeys()
 std::ostream& operator<<(std::ostream& output, const Configuration& configuration)
 {
 	if (configuration.sourceDir)
-		output << "sourceDir = \"" << *configuration.sourceDir << "\"\n";
+		output << "sourceDir = \"" << configuration.sourceDir->string() << "\"\n";
 	if (configuration.reverseSource)
 		output << "reverseSource = true\n";
 	if (configuration.targetDir)
-		output << "targetDir = \"" << *configuration.targetDir << "\"\n";
+		output << "targetDir = \"" << configuration.targetDir->string() << "\"\n";
 	if (configuration.reverseTarget)
 		output << "reverseTarget = true\n";
+	if (configuration.ditchAdjacencies)
+		output << "ditchAdjacencies = true\n";
+	if (configuration._generateTriangulationPairsForSrcMapCorners)
+		output << "generateTriangulationPairsForSourceMapCorners = true\n";
 	if (configuration.sourceToken)
 		output << "sourceToken = \"" << *configuration.sourceToken << "\"\n";
 	if (configuration.targetToken)
 		output << "targetToken = \"" << *configuration.targetToken << "\"\n";
 	if (configuration.linkFile)
-		output << "linkFile = \"" << *configuration.linkFile << "\"\n";
+		output << "linkFile = \"" << configuration.linkFile->string() << "\"\n";
 	if (configuration.imageFramePos)
 		output << "imageFramePos = { " << configuration.imageFramePos->x << " " << configuration.imageFramePos->y << " }\n";
 	if (configuration.imageFrameSize)
@@ -112,7 +138,8 @@ std::ostream& operator<<(std::ostream& output, const Configuration& configuratio
 		output << "linksFrameMaximized = true\n";
 	else
 		output << "linksFrameMaximized = false\n";
-	if (configuration.linksFramePos)
+
+	if (configuration.unmappedFramePos)
 		output << "unmappedFramePos = { " << configuration.unmappedFramePos->x << " " << configuration.unmappedFramePos->y << " }\n";
 	if (configuration.unmappedFrameSize)
 		output << "unmappedFrameSize = { " << configuration.unmappedFrameSize->x << " " << configuration.unmappedFrameSize->y << " }\n";
@@ -124,6 +151,20 @@ std::ostream& operator<<(std::ostream& output, const Configuration& configuratio
 		output << "unmappedFrameOn = true\n";
 	else
 		output << "unmappedFrameOn = false\n";
+
+	if (configuration.searchFramePos)
+		output << "searchFramePos = { " << configuration.searchFramePos->x << " " << configuration.searchFramePos->y << " }\n";
+	if (configuration.searchFrameSize)
+		output << "searchFrameSize = { " << configuration.searchFrameSize->x << " " << configuration.searchFrameSize->y << " }\n";
+	if (configuration.searchFrameMaximized)
+		output << "searchFrameMaximized = true\n";
+	else
+		output << "searchFrameMaximized = false\n";
+	if (configuration.searchFrameOn)
+		output << "searchFrameOn = true\n";
+	else
+		output << "searchFrameOn = false\n";
+
 	if (configuration.statusBarPos)
 		output << "statusBarPos = { " << configuration.statusBarPos->x << " " << configuration.statusBarPos->y << " }\n";
 	if (configuration.statusBarOn)
@@ -144,7 +185,7 @@ void Configuration::save() const
 void Configuration::load()
 {
 	registerKeys();
-	if (commonItems::DoesFileExist("configuration.txt"))
-		parseFile("configuration.txt");
+	if (commonItems::DoesFileExist(std::filesystem::path("configuration.txt")))
+		parseFile(std::filesystem::path("configuration.txt"));
 	clearRegisteredKeywords();
 }

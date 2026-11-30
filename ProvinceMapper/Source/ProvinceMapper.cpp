@@ -1,7 +1,7 @@
 #include "ProvinceMapper.h"
 
 #include "Frames/MainFrame.h"
-#include "Log.h"
+#include <Log.h>
 
 wxIMPLEMENT_APP(ProvinceMapper);
 
@@ -10,7 +10,7 @@ bool ProvinceMapper::OnInit()
 	try
 	{
 		wxInitAllImageHandlers();
-		auto* frame = new MainFrame("ProvinceMapper", wxPoint(50, 50), wxSize(630, 250));
+		auto* frame = new MainFrame("ProvinceMapper", wxPoint(50, 50), wxSize(700, 250));
 		frame->initFrame();
 		frame->SetIcon(wxIcon(wxT("converter.ico"), wxBITMAP_TYPE_ICO, 16, 16));
 

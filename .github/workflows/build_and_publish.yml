@@ -1,6 +1,10 @@
 name: Build and publish
-on: [push, pull_request]
-      
+on:
+  push:
+    branches: [ master ]
+  pull_request:
+    branches: [ master ]
+
 jobs:
   build_local:
     name: Build and publish local
@@ -8,7 +12,7 @@ jobs:
     runs-on: [self-hosted, windows]
 
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         fetch-depth: 0
         submodules: true
@@ -16,7 +20,7 @@ jobs:
     - name: "Get previous tag"
       if: ${{ github.event_name == 'push' }}
       id: previoustag
-      uses: "WyriHaximus/github-action-get-previous-tag@v1"
+      uses: "WyriHaximus/github-action-get-previous-tag@v2"
       
     - name: "Build solution"
       run: |
@@ -51,7 +55,7 @@ jobs:
     runs-on: windows-latest
     
     steps:
-    - uses: actions/checkout@v4
+    - uses: actions/checkout@v7
       with:
         submodules: true
 

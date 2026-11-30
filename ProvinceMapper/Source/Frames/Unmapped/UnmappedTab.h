@@ -23,7 +23,7 @@ class UnmappedTab final: public wxNotebookPage
 	void removeProvince(const std::string& ID);
 	void addProvince(const std::string& ID);
 	void setExcludeWaterProvinces(bool excludeWaterProvinces);
-	void setExcludeImpassables(bool excludeImpassables);
+	void setExcludeImpassablesAndWastelands(bool excludeImpassablesAndWastelands);
 
   private:
 	void onKeyDown(wxKeyEvent& event);
@@ -31,11 +31,13 @@ class UnmappedTab final: public wxNotebookPage
 	void onGridMotion(wxMouseEvent& event);
 
 	void stageAddComment() const;
-	void stageDeleteLink() const;
+	void stageDeleteLinkOrTriangulationPair() const;
 	void stageMoveUp() const;
 	void stageMoveDown() const;
 	void stageSave() const;
 	void stageAddLink() const;
+	void stageAddTriangulationPair() const;
+	void stageAutogenerateMappings() const;
 	void stageUpdateProvinceCount() const;
 	void stageMoveVersionLeft() const;
 	void stageMoveVersionRight() const;
@@ -49,7 +51,7 @@ class UnmappedTab final: public wxNotebookPage
 	std::shared_ptr<LinkMappingVersion> version;
 	std::map<std::string, int> provinceRows; // province/row
 	bool excludeWaterProvinces = false;
-	bool excludeImpassables = false;
+	bool excludeImpassablesAndWastelands = false;
 
   protected:
 	wxEvtHandler* eventListener = nullptr;

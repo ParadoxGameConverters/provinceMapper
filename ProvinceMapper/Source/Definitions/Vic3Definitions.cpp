@@ -1,7 +1,7 @@
 #include "Vic3Definitions.h"
-#include "OSCompatibilityLayer.h"
 #include "Provinces/Pixel.h"
 #include "Provinces/Province.h"
+#include <OSCompatibilityLayer.h>
 #include <fstream>
 #include <iomanip>
 
@@ -123,7 +123,7 @@ void Vic3Definitions::loadLocalizations(const LocalizationMapper& localizationMa
 		if (locType == LocalizationMapper::LocType::SOURCE && localizationMapper.getLocForSourceKey(id))
 		{
 			auto stateName = *localizationMapper.getLocForSourceKey(id);
-			province->areaName = stateName;
+			province->setAreaName(stateName);
 
 			if (const auto& cmatch = localizationMapper.getLocForSourceKey(id + "_city"); cmatch)
 			{
@@ -177,31 +177,31 @@ void Vic3Definitions::loadLocalizations(const LocalizationMapper& localizationMa
 			}
 			if (!province->locName)
 			{
-				province->locName = province->areaName;
+				province->locName = province->getAreaName();
 			}
 
 			if (const auto& match = localizationMapper.getLocForSourceKey(stateName); match)
-				province->areaName = *match;
+				province->setAreaName(*match);
 			if (const auto& regionName = vic3regions.getParentRegionName(stateName); regionName)
 			{
 				if (const auto& match = localizationMapper.getLocForSourceKey(*regionName); match)
-					province->regionName = *match;
+					province->setRegionName(*match);
 				else
-					province->regionName = *regionName;
+					province->setRegionName(*regionName);
 			}
 			if (const auto& regionName = vic3regions.getParentSuperRegionName(stateName); regionName)
 			{
 				if (const auto& match = localizationMapper.getLocForSourceKey(*regionName); match)
-					province->superRegionName = *match;
+					province->setSuperRegionName(*match);
 				else
-					province->superRegionName = *regionName;
+					province->setSuperRegionName(*regionName);
 			}
 		}
 
 		if (locType == LocalizationMapper::LocType::TARGET && localizationMapper.getLocForTargetKey(id))
 		{
 			auto stateName = *localizationMapper.getLocForTargetKey(id);
-			province->areaName = stateName;
+			province->setAreaName(stateName);
 
 			if (const auto& cmatch = localizationMapper.getLocForTargetKey(id + "_city"); cmatch)
 			{
@@ -255,30 +255,30 @@ void Vic3Definitions::loadLocalizations(const LocalizationMapper& localizationMa
 			}
 			if (!province->locName)
 			{
-				province->locName = province->areaName;
+				province->locName = province->getAreaName();
 			}
 
 			if (const auto& match = localizationMapper.getLocForTargetKey(stateName); match)
-				province->areaName = *match;
+				province->setAreaName(*match);
 			if (const auto& regionName = vic3regions.getParentRegionName(stateName); regionName)
 			{
 				if (const auto& match = localizationMapper.getLocForTargetKey(*regionName); match)
-					province->regionName = *match;
+					province->setRegionName(*match);
 				else
-					province->regionName = *regionName;
+					province->setRegionName(*regionName);
 			}
 			if (const auto& regionName = vic3regions.getParentSuperRegionName(stateName); regionName)
 			{
 				if (const auto& match = localizationMapper.getLocForTargetKey(*regionName); match)
-					province->superRegionName = *match;
+					province->setSuperRegionName(*match);
 				else
-					province->superRegionName = *regionName;
+					province->setSuperRegionName(*regionName);
 			}
 		}
 	}
 }
 
-void Vic3Definitions::loadVic3Regions(const std::string& folderPath)
+void Vic3Definitions::loadVic3Regions(const std::filesystem::path& folderPath)
 {
 	vic3regions.loadSuperRegions(folderPath);
 }
@@ -295,7 +295,7 @@ std::map<unsigned int, std::set<unsigned int>> Vic3Definitions::getNeighborChrom
 	return neighborChromas;
 }
 
-void Vic3Definitions::ditchAdjacencies(const std::string& fileName)
+void Vic3Definitions::ditchAdjacencies(const std::filesystem::path& fileName)
 {
 	std::map<std::string, std::set<std::string>> adjacencies;
 	for (const auto& [sourceChroma, targetChromas]: neighborChromas)
