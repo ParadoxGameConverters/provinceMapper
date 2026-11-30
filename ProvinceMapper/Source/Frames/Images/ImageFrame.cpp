@@ -28,9 +28,9 @@ ImageFrame::ImageFrame(wxWindow* parent,
 	 const std::shared_ptr<DefinitionsInterface>& sourceDefs,
 	 const std::shared_ptr<DefinitionsInterface>& targetDefs,
 	 std::shared_ptr<Configuration> theConfiguration):
-	 wxFrame(parent, wxID_ANY, "Provinces", position, size, wxDEFAULT_FRAME_STYLE | wxTAB_TRAVERSAL), configuration(std::move(theConfiguration)),
-	 sourcePrimaryImage(sourceImg), sourceHeightmapImage(sourceHeightmapImg), targetPrimaryImage(targetImg), targetHeightmapImage(targetHeightmapImg),
-	 eventHandler(parent)
+	 wxFrame(parent, wxID_ANY, "Provinces", position, size, wxDEFAULT_FRAME_STYLE | wxTAB_TRAVERSAL),
+	 configuration(std::move(theConfiguration)), sourcePrimaryImage(sourceImg), sourceHeightmapImage(sourceHeightmapImg), targetPrimaryImage(targetImg),
+	 targetHeightmapImage(targetHeightmapImg), eventHandler(parent)
 {
 	taskBarBtn = MSWGetTaskBarButton();
 
@@ -80,8 +80,8 @@ ImageFrame::ImageFrame(wxWindow* parent,
 
 	delaunayTriangulate();
 
-   auto dummyevt = wxCommandEvent();
-   onToggleBlack(dummyevt);
+	auto dummyevt = wxCommandEvent();
+	onToggleBlack(dummyevt);
 }
 
 void ImageFrame::onScrollPaint(wxPaintEvent& event)
@@ -731,7 +731,7 @@ void ImageFrame::delaunayTriangulate()
 		return;
 	}
 
-   if (configuration->isGenerateTriangulationPairsForSourceMapCorners())
+	if (configuration->isGenerateTriangulationPairsForSourceMapCorners())
 	{
 		// Create a virtual point pair for each map corner.
 		// For each source map corner, find the equivalent point on the target map.
@@ -909,7 +909,9 @@ static bool isPointInsideTriangle(const wxPoint& point, const wxPoint& vertex1, 
 	return !(hasNeg && hasPos);
 }
 
-static std::shared_ptr<Triangle> getTriangleContainingPoint(const std::vector<std::shared_ptr<Triangle>>& triangles, const wxPoint& point, const bool fromTargetCanvas)
+static std::shared_ptr<Triangle> getTriangleContainingPoint(const std::vector<std::shared_ptr<Triangle>>& triangles,
+	 const wxPoint& point,
+	 const bool fromTargetCanvas)
 {
 	for (const auto& triangle: triangles)
 	{
@@ -936,7 +938,7 @@ static std::shared_ptr<Triangle> getTriangleContainingPoint(const std::vector<st
 		}
 	}
 
-   return nullptr;
+	return nullptr;
 }
 
 void ImageFrame::triangulateAtPoint(const wxCommandEvent& event)
@@ -1171,8 +1173,8 @@ void ImageFrame::autogenerateMappings()
 	gtl::flat_hash_set<std::string> excludedTgtProvinceIDs;
 	for (const auto& tgtProvince: tgtProvinceDefinitions->getProvinces() | std::views::values)
 	{
-		if (activeVersion->isProvinceMapped(tgtProvince->ID, false) == Mapping::MAPPED)
-			excludedTgtProvinceIDs.insert(tgtProvince->ID);
+		if (activeVersion->isProvinceMapped(tgtProvince->gameID, false) == Mapping::MAPPED)
+			excludedTgtProvinceIDs.insert(tgtProvince->gameID);
 	}
 
 	std::vector<std::shared_ptr<Province>> sourceProvinces;

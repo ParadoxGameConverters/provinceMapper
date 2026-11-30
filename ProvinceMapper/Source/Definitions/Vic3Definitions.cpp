@@ -24,6 +24,7 @@ void Vic3Definitions::registerPixel(int x, int y, unsigned char r, unsigned char
 		new_province->innerPixels.emplace_back(pixel);
 		chromaCache.emplace(pixelPack(r, g, b), new_province);
 		provinces.emplace(id.str(), new_province);
+		provincesByInternalID.emplace(new_province->internalID, new_province);
 	}
 }
 
@@ -45,6 +46,7 @@ void Vic3Definitions::registerBorderPixel(int x, int y, unsigned char r, unsigne
 		new_province->borderPixels.emplace_back(pixel);
 		chromaCache.emplace(pixelPack(r, g, b), new_province);
 		provinces.emplace(id.str(), new_province);
+		provincesByInternalID.emplace(new_province->internalID, new_province);
 	}
 }
 
@@ -77,7 +79,7 @@ std::optional<std::string> Vic3Definitions::getIDForChroma(const unsigned int ch
 {
 	if (const auto& chroma_cache_itr = chromaCache.find(chroma); chroma_cache_itr != chromaCache.end())
 	{
-		return chroma_cache_itr->second->ID;
+		return chroma_cache_itr->second->gameID;
 	}
 	else
 	{
@@ -107,12 +109,21 @@ std::shared_ptr<Province> Vic3Definitions::getProvinceForID(const std::string& I
 	}
 	else if (ID.starts_with('0'))
 	{
-		if (const auto& province_itr2 = provinces.find(ID.substr(1, ID.length())); province_itr != provinces.end())
+		if (const auto& province_itr2 = provinces.find(ID.substr(1, ID.length())); province_itr2 != provinces.end())
 		{
 			return province_itr2->second;
 		}
 	}
 
+	return nullptr;
+}
+
+std::shared_ptr<Province> Vic3Definitions::getProvinceByInternalID(const int id)
+{
+	if (const auto& itr = provincesByInternalID.find(id); itr != provincesByInternalID.end())
+	{
+		return itr->second;
+	}
 	return nullptr;
 }
 

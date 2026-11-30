@@ -9,7 +9,7 @@
 class Province final
 {
   public:
-	enum class ProvinceType: unsigned char
+	enum class ProvinceType : unsigned char
 	{
 		SeaZones,
 		Wasteland,
@@ -49,7 +49,10 @@ class Province final
 	bool operator<(const Province& rhs) const;
 	bool operator!=(const Province& rhs) const;
 
-	std::string ID;
+	// gameID is the original string ID from the definitions/mappings file, used for file I/O.
+	std::string gameID;
+	// internalID is an integer assigned at construction, used for fast in-memory lookups and comparisons.
+	int internalID = 0;
 	mutable unsigned char r = 0; // canonical values for color, they may differ from actual pixel colors.
 	mutable unsigned char g = 0;
 	mutable unsigned char b = 0;
@@ -63,7 +66,7 @@ class Province final
 	std::optional<std::string> areaName;
 	std::optional<std::string> regionName;
 	std::optional<std::string> superRegionName;
-	std::optional<std::string> continentName; 
+	std::optional<std::string> continentName;
 	std::bitset<static_cast<size_t>(ProvinceType::Count)> provinceTypes;
 };
 

@@ -5,11 +5,13 @@
 #include <wx/wx.h>
 #endif
 
-#include <gtl/phmap.hpp>
+#include "Provinces/Province.h"
 #include <future>
+#include <gtl/phmap.hpp>
 #include <map>
 #include <mutex>
 #include <string>
+#include <unordered_map>
 
 wxPoint triangulate(const std::vector<wxPoint>& sources, const std::vector<wxPoint>& targets, const wxPoint& sourcePoint);
 
@@ -22,10 +24,17 @@ struct wxPointHash
 };
 
 class Triangle;
-class Province;
 typedef gtl::flat_hash_map<wxPoint, std::shared_ptr<Triangle>, wxPointHash> PointToTriangleMap;
 typedef gtl::flat_hash_map<wxPoint, std::shared_ptr<Province>, wxPointHash> PointToProvinceMap;
 
+struct ProvinceHash
+{
+	std::size_t operator()(const std::shared_ptr<Province>& p) const { return std::hash<int>{}(p->internalID); }
+};
+struct ProvinceEqual
+{
+	bool operator()(const std::shared_ptr<Province>& a, const std::shared_ptr<Province>& b) const { return a->internalID == b->internalID; }
+};
 
 struct Pixel;
 class wxTaskBarButton;
@@ -33,7 +42,7 @@ class Automapper final
 {
   public:
 	explicit Automapper(std::shared_ptr<LinkMappingVersion> activeVersion): activeVersion(std::move(activeVersion)) {}
-	
+
 	void matchTargetProvsToSourceProvs(const std::vector<std::shared_ptr<Province>>& sourceProvinces,
 		 const PointToTriangleMap& srcPointToTriangleMap,
 		 const PointToProvinceMap& tgtPointToLandProvinceMap,
@@ -62,8 +71,8 @@ class Automapper final
 	void cleanUpSourceProvinceShares();
 	void cleanUpTargetProvinceShares();
 
-	std::map<std::string, std::map<std::string, int>> sourceProvinceShares; // src prov ID, <target prov ID, shares>
-	std::map<std::string, std::map<std::string, int>> targetProvinceShares; // target prov ID, <src prov ID, shares>
+	std::map<std::string, std::map<std::string, int>> sourceProvinceShares; // src prov gameID, <target prov gameID, shares>
+	std::map<std::string, std::map<std::string, int>> targetProvinceShares; // target prov gameID, <src prov gameID, shares>
 
 	gtl::flat_hash_set<std::string> srcImpassablesCache;
 	gtl::flat_hash_set<std::string> tgtImpassablesCache;

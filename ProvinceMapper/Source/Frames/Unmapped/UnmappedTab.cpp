@@ -38,9 +38,7 @@ UnmappedTab::UnmappedTab(wxWindow* parent, std::shared_ptr<LinkMappingVersion> t
 
 const std::vector<std::shared_ptr<Province>> UnmappedTab::getRelevantProvinces() const
 {
-	const auto& unmappedProvinces = selector == ImageTabSelector::SOURCE ?
-		*version->getUnmappedSources() :
-		*version->getUnmappedTargets();
+	const auto& unmappedProvinces = selector == ImageTabSelector::SOURCE ? *version->getUnmappedSources() : *version->getUnmappedTargets();
 
 	std::vector<std::shared_ptr<Province>> relevantProvs;
 	relevantProvs.reserve(unmappedProvinces.size());
@@ -65,9 +63,9 @@ void UnmappedTab::redrawGrid()
 	for (const auto& province: getRelevantProvinces())
 	{
 		const auto bgColor = wxColour(240, 240, 240);
-		const auto name = province->ID + " - " + province->bespokeName();
+		const auto name = province->gameID + " - " + province->bespokeName();
 		theGrid->AppendRows(1, false);
-		provinceRows.insert(std::pair(province->ID, rowCounter));
+		provinceRows.insert(std::pair(province->gameID, rowCounter));
 		theGrid->SetRowSize(rowCounter, 20);
 		theGrid->SetCellValue(rowCounter, 0, name);
 		theGrid->SetCellAlignment(rowCounter, 0, wxCENTER, wxCENTER);
@@ -101,7 +99,7 @@ void UnmappedTab::leftUp(const wxGridEvent& event)
 	if (row < static_cast<int>(getRelevantProvinces().size()))
 	{
 		auto centerEvt = wxCommandEvent(wxEVT_PROVINCE_CENTER_MAP);
-		centerEvt.SetString(getRelevantProvinces().at(row)->ID);
+		centerEvt.SetString(getRelevantProvinces().at(row)->gameID);
 		if (selector == ImageTabSelector::SOURCE)
 			centerEvt.SetId(0);
 		else
@@ -236,13 +234,13 @@ void UnmappedTab::addProvince(const std::string& ID)
 {
 	for (const auto& province: getRelevantProvinces())
 	{
-		if (province->ID == ID)
+		if (province->gameID == ID)
 		{
 			const auto bgColor = wxColour(240, 240, 240);
-			const auto name = province->ID + " - " + province->bespokeName();
+			const auto name = province->gameID + " - " + province->bespokeName();
 			auto currentRow = theGrid->GetNumberRows();
 			theGrid->AppendRows(1);
-			provinceRows.insert(std::pair(province->ID, currentRow));
+			provinceRows.insert(std::pair(province->gameID, currentRow));
 			theGrid->SetCellValue(currentRow, 0, name);
 			theGrid->SetCellBackgroundColour(currentRow, 0, bgColor);
 			theGrid->SetCellAlignment(currentRow, 0, wxCENTER, wxCENTER);
