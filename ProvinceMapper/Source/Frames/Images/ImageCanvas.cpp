@@ -94,6 +94,8 @@ void ImageCanvas::activateLinkByIndex(const int row)
 		lastClickedRow = row;
 		// Strafe our provinces' pixels.
 		strafeProvinces();
+		highlightLinkIfInHighlightedRegion(activeVersion->getActiveLink());
+		applyHighlightedPixels();
 	}
 }
 
@@ -109,6 +111,8 @@ void ImageCanvas::activateLinkByID(const int ID)
 			lastClickedRow = counter;
 			// Strafe our provinces' pixels.
 			strafeProvinces();
+			highlightLinkIfInHighlightedRegion(link);
+			applyHighlightedPixels();
 			break;
 		}
 		++counter;
@@ -161,14 +165,8 @@ void ImageCanvas::highlightRegionByCommentRow(const int row)
 	}
 	if (const auto& commentLink = links->at(row); commentLink->getComment())
 	{
-		auto rowUnderComment = row + 1;
-		while (static_cast<unsigned long>(rowUnderComment) < links->size() && !links->at(rowUnderComment)->getComment())
-		{
-			const auto& link = links->at(rowUnderComment);
-			// Highlight our provinces' pixels.
-			highlightProvinces(link);
-			++rowUnderComment;
-		}
+		highlightedCommentLink = commentLink;
+		rebuildHighlightedRegion();
 	}
 }
 
@@ -242,16 +240,6 @@ void ImageCanvas::applyHighlightedPixels()
 		imageData[offset + 2] = 150;
 	}
 }
-void ImageCanvas::applyProvinceHighlight(const std::shared_ptr<Province>& province)
-{
-	for (const auto& pixel: province->innerPixels)
-	{
-		const auto offset = coordsToOffset(pixel.x, pixel.y, width);
-		imageData[offset] = 150;
-		imageData[offset + 1] = 150;
-		imageData[offset + 2] = 150;
-	}
-}
 
 void ImageCanvas::deactivateLink()
 {
@@ -273,6 +261,7 @@ void ImageCanvas::deactivateLink()
 		}
 	}
 	strafedPixels.clear();
+	applyHighlightedPixels();
 }
 
 void ImageCanvas::clearRegionHighlight()
@@ -280,6 +269,7 @@ void ImageCanvas::clearRegionHighlight()
 	if (!image)
 	{
 		clearHighlightedLinks();
+		highlightedCommentLink.reset();
 		return;
 	}
 
@@ -295,6 +285,7 @@ void ImageCanvas::clearRegionHighlight()
 		imageData[offset + 2] = baseData[offset + 2];
 	}
 	clearHighlightedLinks();
+	highlightedCommentLink.reset();
 }
 
 void ImageCanvas::refreshStrafedPixelColors()
@@ -537,10 +528,10 @@ void ImageCanvas::toggleProvinceByID(const std::string& ID)
 		{
 			// mark the province as black if needed.
 			markProvince(province);
-			// highlight province if it's being added to currently highlighted region
-			HighlightProvinceIfInHighlightedRegion(province);
 			// We need to add this province to strafe.
 			strafeProvince(province);
+			rebuildHighlightedRegion();
+			applyHighlightedPixels();
 			applyStrafedPixels();
 			return;
 		}
@@ -554,22 +545,43 @@ void ImageCanvas::toggleProvinceByID(const std::string& ID)
 	// Easiest way about strafe change is to restrafe all, instead of hunting and pecking dismarked pixels.
 	strafedPixels.clear();
 	strafeProvinces();
+	rebuildHighlightedRegion();
+	applyHighlightedPixels();
 	applyStrafedPixels();
 }
 
-void ImageCanvas::HighlightProvinceIfInHighlightedRegion(const std::shared_ptr<Province>& province)
+void ImageCanvas::rebuildHighlightedRegion()
 {
-	for (const auto& link: highlightedLinks)
+	clearHighlightedLinks();
+
+	if (!activeVersion || !highlightedCommentLink)
+		return;
+
+	auto foundComment = false;
+	auto inRegion = false;
+	for (const auto& link: *activeVersion->getLinks())
 	{
-		for (const auto& linkProvince: getRelevantProvinces(link))
+		if (!inRegion)
 		{
-			if (linkProvince->ID == province->ID)
+			if (link == highlightedCommentLink)
 			{
-				highlightProvince(province);
-				applyProvinceHighlight(province);
-				return;
+				foundComment = true;
+				inRegion = true;
 			}
+			continue;
 		}
+
+		if (link->getComment())
+		{
+			break;
+		}
+
+		highlightProvinces(link);
+	}
+
+	if (!foundComment)
+	{
+		highlightedCommentLink.reset();
 	}
 }
 
@@ -869,6 +881,65 @@ void ImageCanvas::stageMoveVersionRight() const
 {
 	const auto* evt = new wxCommandEvent(wxEVT_MOVE_ACTIVE_VERSION_RIGHT);
 	eventHandler->QueueEvent(evt->Clone());
+}
+
+void ImageCanvas::highlightLinkIfInHighlightedRegion(const std::shared_ptr<LinkMapping>& link)
+{
+	if (!isLinkInHighlightedRegion(link) || isLinkAlreadyHighlighted(link))
+	{
+		return;
+	}
+	highlightProvinces(link);
+}
+
+bool ImageCanvas::isLinkInHighlightedRegion(const std::shared_ptr<LinkMapping>& link) const
+{
+	if (!activeVersion || !highlightedCommentLink || !link)
+	{
+		return false;
+	}
+
+	auto inRegion = false;
+	for (const auto& linkInVersion: *activeVersion->getLinks())
+	{
+		if (!inRegion)
+		{
+			if (linkInVersion == highlightedCommentLink)
+			{
+				inRegion = true;
+			}
+			continue;
+		}
+
+		if (linkInVersion->getComment())
+		{
+			return false;
+		}
+
+		if (linkInVersion == link)
+		{
+			return true;
+		}
+	}
+
+	return false;
+}
+
+bool ImageCanvas::isLinkAlreadyHighlighted(const std::shared_ptr<LinkMapping>& link) const
+{
+	if (!link)
+	{
+		return false;
+	}
+
+	for (const auto& highlightedLink: highlightedLinks)
+	{
+		if (highlightedLink == link)
+		{
+			return true;
+		}
+	}
+	return false;
 }
 
 void ImageCanvas::pushZoomLevel(const int zoomLevel)

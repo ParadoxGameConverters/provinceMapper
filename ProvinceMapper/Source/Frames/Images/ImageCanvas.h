@@ -63,7 +63,6 @@ class ImageCanvas final: public wxScrolledCanvas
 	void applyShadedPixels();
 	void applyStrafedPixels();
 	void applyHighlightedPixels();
-	void applyProvinceHighlight(const std::shared_ptr<Province>& province);
 	void restoreImageData() const;
 	void setBlack() { black = true; }
 	void clearBlack() { black = false; }
@@ -79,11 +78,14 @@ class ImageCanvas final: public wxScrolledCanvas
 	void highlightRegionByCommentRow(int row);
 	void clearRegionHighlight();
 	void toggleProvinceByID(const std::string& ID);
-	void HighlightProvinceIfInHighlightedRegion(const std::shared_ptr<Province>& province);
 	void shadeProvinceByID(const std::string& ID);
 	[[nodiscard]] wxPoint locateActiveLinkCoordinates() const;
 	void deleteActiveLink();
-	void setVersion(const std::shared_ptr<LinkMappingVersion>& version) { activeVersion = version; }
+	void setVersion(const std::shared_ptr<LinkMappingVersion>& version)
+	{
+		activeVersion = version;
+		highlightedCommentLink.reset();
+	}
 	void pushZoomLevel(int zoomLevel);
 	void toggleTriangulate();
 	void toggleTriangulationMesh() { showTriangulationMesh = !showTriangulationMesh; }
@@ -121,6 +123,10 @@ class ImageCanvas final: public wxScrolledCanvas
 	void stageDelaunayTriangulate() const;
 	void stageActivateTriangulationPairByID(int ID) const;
 	void refreshStrafedPixelColors();
+	void rebuildHighlightedRegion();
+	void highlightLinkIfInHighlightedRegion(const std::shared_ptr<LinkMapping>& link);
+	[[nodiscard]] bool isLinkInHighlightedRegion(const std::shared_ptr<LinkMapping>& link) const;
+	[[nodiscard]] bool isLinkAlreadyHighlighted(const std::shared_ptr<LinkMapping>& link) const;
 
 	[[nodiscard]] const std::vector<std::shared_ptr<Province>>& getRelevantProvinces(const std::shared_ptr<LinkMapping>& link) const;
 
@@ -147,6 +153,7 @@ class ImageCanvas final: public wxScrolledCanvas
 	std::vector<Pixel> strafedPixels;
 	std::vector<Pixel> highlightedPixels;
 	std::vector<std::shared_ptr<LinkMapping>> highlightedLinks;
+	std::shared_ptr<LinkMapping> highlightedCommentLink;
 
 	std::shared_ptr<LinkMappingVersion> activeVersion;
 	std::shared_ptr<LinkMapping> activeLink;
