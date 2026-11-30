@@ -5,6 +5,7 @@
 #include <gtest/gtest.h>
 #include <memory>
 #include <sstream>
+#include <stdexcept>
 
 class StubDefs: public DefinitionsInterface
 {
@@ -56,7 +57,11 @@ class TempFile
 		static auto counter = 0;
 		path = std::filesystem::temp_directory_path() / ("provinceMapperLinkMapperTest_" + std::to_string(++counter) + ".txt");
 		std::ofstream file(path);
+		if (!file.is_open())
+			throw std::runtime_error("Failed to create scratch file " + path.string());
 		file << contents;
+		if (!file)
+			throw std::runtime_error("Failed to write scratch file " + path.string());
 	}
 	~TempFile() { std::error_code ec; std::filesystem::remove(path, ec); }
 	TempFile(const TempFile&) = delete;
@@ -66,8 +71,12 @@ class TempFile
 	[[nodiscard]] std::string read() const
 	{
 		std::ifstream file(path);
+		if (!file.is_open())
+			throw std::runtime_error("Failed to open scratch file " + path.string());
 		std::ostringstream contents;
 		contents << file.rdbuf();
+		if (file.bad())
+			throw std::runtime_error("Failed to read scratch file " + path.string());
 		return contents.str();
 	}
 
