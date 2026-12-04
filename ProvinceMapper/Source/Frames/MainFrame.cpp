@@ -443,7 +443,11 @@ void MainFrame::initImageFrame()
 		}
 	}
 
-	mergeRivers();
+	// Merged rivers overwrite map pixels and sever every adjacency across a river running along a border. Keep maps clean when ditching.
+	if (configuration->isDitchAdjacencies())
+		Log(LogLevel::Info) << "Not merging rivers while ditching adjacencies.";
+	else
+		mergeRivers();
 
 	if (configuration->isSourceReversed())
 		*sourceImg = sourceImg->Mirror(false);
