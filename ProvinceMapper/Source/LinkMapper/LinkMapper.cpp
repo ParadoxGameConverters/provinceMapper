@@ -92,7 +92,7 @@ void LinkMapper::activateTriangulationPairByID(const int ID) const
 std::optional<int> LinkMapper::toggleProvinceByID(const std::string& provinceID, const bool isSource) const
 {
 	if (activeVersion)
-		return activeVersion->toggleProvinceByID(provinceID, isSource);
+		return activeVersion->toggleProvinceByID(provinceID, isSource, true); // UI toggles are manual edits.
 	else
 		return std::nullopt;
 }

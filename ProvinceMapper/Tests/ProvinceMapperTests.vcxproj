@@ -75,6 +75,8 @@
     <ClCompile Include="ProvinceTests.cpp" />
     <ClCompile Include="DefinitionsTests.cpp" />
     <ClCompile Include="LinkMappingTests.cpp" />
+    <ClCompile Include="LinkMappingVersionTests.cpp" />
+    <ClCompile Include="LinkMapperTests.cpp" />
     <!-- ProvinceMapper production sources needed by tests -->
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Provinces\Province.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Provinces\Pixel.cpp" />
@@ -85,6 +87,9 @@
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Definitions\EU4Regions\SuperRegion.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\LinkMapper\LinkBase.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\LinkMapper\LinkMapping.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\LinkMapper\LinkMappingVersion.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\LinkMapper\LinkMapper.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\LinkMapper\TriangulationPointPair.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Localization\LocalizationMapper.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Localization\CsvScraper.cpp" />
     <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Localization\YmlScraper.cpp" />
