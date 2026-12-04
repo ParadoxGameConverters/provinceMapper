@@ -57,6 +57,9 @@
       <SubSystem>Console</SubSystem>
       <AdditionalLibraryDirectories>$(MSBuildThisFileDirectory)..\..\wxWidgets\3.2.1\lib\vc14x_x64_dll;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
     </Link>
+    <PostBuildEvent>
+      <Command>xcopy /Y /I "$(MSBuildThisFileDirectory)..\..\wxWidgets\3.2.1\lib\vc14x_x64_dll\wxbase32u_vc14x_x64.dll" "$(OutDir)" &amp; xcopy /Y /I "$(MSBuildThisFileDirectory)..\..\wxWidgets\3.2.1\lib\vc14x_x64_dll\wxmsw32u_core_vc14x_x64.dll" "$(OutDir)"</Command>
+    </PostBuildEvent>
   </ItemDefinitionGroup>
   <ItemGroup>
     <!-- GoogleTest sources (compiled inline) -->
