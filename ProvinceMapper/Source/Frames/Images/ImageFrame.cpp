@@ -357,6 +357,8 @@ void ImageFrame::onToggleBlack(wxCommandEvent& event)
 		sourceCanvas->restoreImageData();
 		targetCanvas->clearShadedPixels();
 		targetCanvas->restoreImageData();
+		sourceCanvas->applyHighlightedPixels();
+		targetCanvas->applyHighlightedPixels();
 		sourceCanvas->applyStrafedPixels();
 		targetCanvas->applyStrafedPixels();
 	}
@@ -369,6 +371,8 @@ void ImageFrame::onToggleBlack(wxCommandEvent& event)
 		sourceCanvas->applyShadedPixels();
 		targetCanvas->generateShadedPixels();
 		targetCanvas->applyShadedPixels();
+		sourceCanvas->applyHighlightedPixels();
+		targetCanvas->applyHighlightedPixels();
 		sourceCanvas->applyStrafedPixels();
 		targetCanvas->applyStrafedPixels();
 	}
@@ -487,12 +491,35 @@ void ImageFrame::deleteActiveLink()
 	Refresh();
 }
 
+void ImageFrame::highlightRegionByCommentRow(const int commentRow)
+{
+	sourceCanvas->clearRegionHighlight();
+	targetCanvas->clearRegionHighlight();
+	
+	sourceCanvas->activateFirstRegionLink(commentRow);
+	targetCanvas->activateFirstRegionLink(commentRow);
+	sourceCanvas->highlightRegionByCommentRow(commentRow);
+	targetCanvas->highlightRegionByCommentRow(commentRow);
+	sourceCanvas->applyHighlightedPixels();
+	targetCanvas->applyHighlightedPixels();
+	render();
+	Refresh();
+}
+
 void ImageFrame::deleteActiveTriangulationPair()
 {
 	// Recalculate the triangulation mesh.
 	delaunayTriangulate();
 
 	// Re-render will cause the triangulation pair's points to disappear.
+	render();
+	Refresh();
+}
+
+void ImageFrame::clearRegionHighlight()
+{
+	sourceCanvas->clearRegionHighlight();
+	targetCanvas->clearRegionHighlight();
 	render();
 	Refresh();
 }
@@ -534,7 +561,13 @@ void ImageFrame::shadeProvinceByID(const std::string& ID, bool sourceImage)
 	Refresh();
 }
 
-void ImageFrame::centerMap(int ID)
+void ImageFrame::centerMapToActiveLink()
+{
+	const auto pt1 = sourceCanvas->locateActiveLinkCoordinates();
+	const auto pt2 = targetCanvas->locateActiveLinkCoordinates();
+	centerMap(pt1, pt2);
+}
+void ImageFrame::centerMap(const int ID)
 {
 	const auto pt1 = sourceCanvas->locateLinkCoordinates(ID);
 	const auto pt2 = targetCanvas->locateLinkCoordinates(ID);
@@ -587,6 +620,8 @@ void ImageFrame::setVersion(const std::shared_ptr<LinkMappingVersion>& version)
 	targetCanvas->setVersion(version);
 	sourceCanvas->clearStrafedPixels();
 	targetCanvas->clearStrafedPixels();
+	sourceCanvas->clearHighlightedLinks();
+	targetCanvas->clearHighlightedLinks();
 	sourceCanvas->restoreImageData();
 	targetCanvas->restoreImageData();
 	delaunayTriangulate();

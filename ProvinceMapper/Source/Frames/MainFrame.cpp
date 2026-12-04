@@ -60,6 +60,8 @@ MainFrame::MainFrame(const wxString& title, const wxPoint& pos, const wxSize& si
 	Bind(wxEVT_DELETE_ACTIVE_TRIANGULATION_PAIR, &MainFrame::onDeleteActiveTriangulationPair, this);
 	Bind(wxEVT_DELETE_ACTIVE_LINK_OR_TRIANGULATION_PAIR, &MainFrame::onDeleteActiveLinkOrTriangulationPair, this);
 	Bind(wxEVT_SELECT_LINK_BY_INDEX, &MainFrame::onActivateLinkByIndex, this);
+	Bind(wxEVT_HIGHLIGHT_REGION, &MainFrame::onHighlightRegion, this);
+	Bind(wxEVT_DISABLE_REGION_HIGHLIGHT, &MainFrame::clearRegionHighlight, this);
 	Bind(wxEVT_SELECT_TRIANGULATION_PAIR_BY_INDEX, &MainFrame::onActivateTriangulationPairByIndex, this);
 	Bind(wxEVT_SELECT_LINK_BY_ID, &MainFrame::onActivateLinkByID, this);
 	Bind(wxEVT_SELECT_TRIANGULATION_PAIR_BY_ID, &MainFrame::onActivateTriangulationPairByID, this);
@@ -793,6 +795,17 @@ void MainFrame::onActivateLinkByID(const wxCommandEvent& evt)
 	linksFrame->activateLinkByID(evt.GetInt());
 }
 
+void MainFrame::onHighlightRegion(const wxCommandEvent& evt)
+{
+	imageFrame->highlightRegionByCommentRow(evt.GetInt());
+	imageFrame->centerMapToActiveLink();
+}
+
+void MainFrame::clearRegionHighlight(wxCommandEvent& evt)
+{
+	imageFrame->clearRegionHighlight();
+}
+
 void MainFrame::onActivateTriangulationPairByID(const wxCommandEvent& evt)
 {
 	deactivateActiveLinkOrTriangulationPair();
@@ -954,7 +967,7 @@ void MainFrame::mergeRivers()
 		Log(LogLevel::Info) << "Merging source rivers";
 		auto* imageData = sourceImg->GetData();
 		const auto imageDataSize = sourceImg->GetSize().x * sourceImg->GetSize().y * 3;
-		auto* riverData = sourceRiversImg->GetData();
+		const auto* riverData = sourceRiversImg->GetData();
 		const auto riverDataSize = sourceRiversImg->GetSize().x * sourceRiversImg->GetSize().y * 3;
 		if (riverDataSize == imageDataSize)
 			mergeRiverData(imageData, riverData, imageDataSize, sourceRiverPixels);
@@ -964,7 +977,7 @@ void MainFrame::mergeRivers()
 		Log(LogLevel::Info) << "Merging target rivers";
 		auto* imageData = targetImg->GetData();
 		const auto imageDataSize = targetImg->GetSize().x * targetImg->GetSize().y * 3;
-		auto* riverData = targetRiversImg->GetData();
+		const auto* riverData = targetRiversImg->GetData();
 		const auto riverDataSize = targetRiversImg->GetSize().x * targetRiversImg->GetSize().y * 3;
 		if (riverDataSize == imageDataSize)
 			mergeRiverData(imageData, riverData, imageDataSize, targetRiverPixels);

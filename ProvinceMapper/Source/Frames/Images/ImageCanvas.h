@@ -41,6 +41,7 @@ class ImageCanvas final: public wxScrolledCanvas
 	[[nodiscard]] auto getOldScale() const { return oldScaleFactor; }
 	[[nodiscard]] const auto& getImageData() const { return imageData; }
 	[[nodiscard]] wxPoint locateLinkCoordinates(int ID) const;
+	[[nodiscard]] wxPoint GetCoordinatesForLink(const std::shared_ptr<LinkMapping>& link) const;
 	[[nodiscard]] wxPoint locateProvinceCoordinates(const std::string& ID) const;
 	[[nodiscard]] std::string nameAtCoords(const wxPoint& point);
 	[[nodiscard]] std::shared_ptr<Province> provinceAtCoords(const wxPoint& point) const;
@@ -53,9 +54,15 @@ class ImageCanvas final: public wxScrolledCanvas
  
 	void clearShadedPixels() { shadedPixels.clear(); }
 	void clearStrafedPixels() { strafedPixels.clear(); }
+	void clearHighlightedLinks()
+	{
+		highlightedPixels.clear();
+		highlightedLinks.clear();
+	}
 	void generateShadedPixels();
 	void applyShadedPixels();
 	void applyStrafedPixels();
+	void applyHighlightedPixels();
 	void restoreImageData() const;
 	void setBlack() { black = true; }
 	void clearBlack() { black = false; }
@@ -66,11 +73,19 @@ class ImageCanvas final: public wxScrolledCanvas
 
 	void activateLinkByIndex(int row);
 	void activateLinkByID(int ID);
+	void activateFirstRegionLink(int commentRow);
 	void deactivateLink();
+	void highlightRegionByCommentRow(int row);
+	void clearRegionHighlight();
 	void toggleProvinceByID(const std::string& ID);
 	void shadeProvinceByID(const std::string& ID);
+	[[nodiscard]] wxPoint locateActiveLinkCoordinates() const;
 	void deleteActiveLink();
-	void setVersion(const std::shared_ptr<LinkMappingVersion>& version) { activeVersion = version; }
+	void setVersion(const std::shared_ptr<LinkMappingVersion>& version)
+	{
+		activeVersion = version;
+		highlightedCommentLink.reset();
+	}
 	void pushZoomLevel(int zoomLevel);
 	void toggleTriangulate();
 	void toggleTriangulationMesh() { showTriangulationMesh = !showTriangulationMesh; }
@@ -88,6 +103,8 @@ class ImageCanvas final: public wxScrolledCanvas
 	void stageToggleProvinceByID(const std::string& provinceID) const;
 	void strafeProvinces();
 	void strafeProvince(const std::shared_ptr<Province>& province);
+	void highlightProvinces(const std::shared_ptr<LinkMapping>& linkToHighlight);
+	void highlightProvince(const std::shared_ptr<Province>& province);
 	void dismarkProvince(const std::shared_ptr<Province>& province) const;
 	void markProvince(const std::shared_ptr<Province>& province);
 	void selectLink(int linkID) const;
@@ -106,6 +123,10 @@ class ImageCanvas final: public wxScrolledCanvas
 	void stageDelaunayTriangulate() const;
 	void stageActivateTriangulationPairByID(int ID) const;
 	void refreshStrafedPixelColors();
+	void rebuildHighlightedRegion();
+	void highlightLinkIfInHighlightedRegion(const std::shared_ptr<LinkMapping>& link);
+	[[nodiscard]] bool isLinkInHighlightedRegion(const std::shared_ptr<LinkMapping>& link) const;
+	[[nodiscard]] bool isLinkAlreadyHighlighted(const std::shared_ptr<LinkMapping>& link) const;
 
 	[[nodiscard]] const std::vector<std::shared_ptr<Province>>& getRelevantProvinces(const std::shared_ptr<LinkMapping>& link) const;
 
@@ -130,8 +151,12 @@ class ImageCanvas final: public wxScrolledCanvas
 
 	std::vector<Pixel> shadedPixels;
 	std::vector<Pixel> strafedPixels;
+	std::vector<Pixel> highlightedPixels;
+	std::vector<std::shared_ptr<LinkMapping>> highlightedLinks;
+	std::shared_ptr<LinkMapping> highlightedCommentLink;
 
 	std::shared_ptr<LinkMappingVersion> activeVersion;
+	std::shared_ptr<LinkMapping> activeLink;
 	std::shared_ptr<DefinitionsInterface> definitions;
 
 	std::pair<unsigned int, std::string> tooltipCache;

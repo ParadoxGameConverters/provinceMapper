@@ -37,9 +37,11 @@ class ImageFrame final: public wxFrame
 	void activateTriangulationPairByIndex(int row);
 	void activateLinkByID(int ID);
 	void deactivateLink();
+	void highlightRegionByCommentRow(int commentRow);
 	void deactivateTriangulationPair();
 	void toggleProvinceByID(const std::string& ID, bool sourceImage);
 	void shadeProvinceByID(const std::string& ID, bool sourceImage);
+	void centerMapToActiveLink();
 	void centerMap(int ID);
 	void centerMapToTriangulationPair(int pairID);
 	void centerProvince(ImageTabSelector selector, const std::string& ID);
@@ -48,9 +50,10 @@ class ImageFrame final: public wxFrame
 	void activateTriangulationPairByID(int ID);
 	void setVersion(const std::shared_ptr<LinkMappingVersion>& version);
 	void showToolbar() const;
+	void clearRegionHighlight();
 	void autogenerateMappings();
 
-  private:
+private:
 	void onScrollPaint(wxPaintEvent& event);
 	void onToggleOrientation(wxCommandEvent& event);
 	void onToggleBlack(wxCommandEvent& event);

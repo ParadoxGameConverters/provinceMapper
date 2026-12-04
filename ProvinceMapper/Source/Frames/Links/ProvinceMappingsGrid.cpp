@@ -9,6 +9,8 @@
 wxDEFINE_EVENT(wxEVT_DELETE_ACTIVE_LINK, wxCommandEvent);
 wxDEFINE_EVENT(wxEVT_DEACTIVATE_LINK, wxCommandEvent);
 wxDEFINE_EVENT(wxEVT_SELECT_LINK_BY_INDEX, wxCommandEvent);
+wxDEFINE_EVENT(wxEVT_HIGHLIGHT_REGION, wxCommandEvent);
+wxDEFINE_EVENT(wxEVT_DISABLE_REGION_HIGHLIGHT, wxCommandEvent);
 wxDEFINE_EVENT(wxEVT_CENTER_MAP, wxCommandEvent);
 wxDEFINE_EVENT(wxEVT_MOVE_ACTIVE_LINK_UP, wxCommandEvent);
 wxDEFINE_EVENT(wxEVT_MOVE_ACTIVE_LINK_DOWN, wxCommandEvent);
@@ -65,14 +67,16 @@ void ProvinceMappingsGrid::leftUp(const wxGridEvent& event)
 	const auto row = event.GetRow();
 	if (row < static_cast<int>(version->getLinks()->size()))
 	{
+		const auto& clickedLink = version->getLinks()->at(row);
+
 		// Case 3: This is a comment.
-		if (version->getLinks()->at(row)->getComment())
+		if (clickedLink->getComment())
 		{
 			// and we're altering it.
 			if (activeRow && *activeRow == row)
 			{
 				// spawn a dialog to change the name.
-				auto* dialog = new DialogComment(this, "Edit Comment", *version->getLinks()->at(row)->getComment(), row);
+				auto* dialog = new DialogComment(this, "Edit Comment", *clickedLink->getComment(), row);
 				dialog->ShowModal();
 				return;
 			}
@@ -96,6 +100,15 @@ void ProvinceMappingsGrid::leftUp(const wxGridEvent& event)
 		eventListener->QueueEvent(evt->Clone());
 
 		lastClickedRow = row;
+
+		// if the selected row's link is a comment
+		// highlight provinces from all links between the selected comment and the first comment below it
+		if (clickedLink->getComment())
+		{
+			auto* highlightEvt = new wxCommandEvent(wxEVT_HIGHLIGHT_REGION);
+			highlightEvt->SetInt(row);
+			eventListener->QueueEvent(highlightEvt->Clone());
+		}
 	}
 }
 
@@ -181,8 +194,11 @@ void ProvinceMappingsGrid::rightUp(wxGridEvent& event)
 {
 	// Right up means deselect active link, which is serious stuff.
 	// If our active link is dry, we're not deselecting it, we're deleting it.
-	const wxCommandEvent* evt = new wxCommandEvent(wxEVT_DEACTIVATE_LINK);
+	auto* evt = new wxCommandEvent(wxEVT_DEACTIVATE_LINK);
+	eventListener->QueueEvent(evt->Clone());
 
+	// If the link is a comment, disable the region highlight.
+	evt = new wxCommandEvent(wxEVT_DISABLE_REGION_HIGHLIGHT);
 	eventListener->QueueEvent(evt->Clone());
 	event.Skip();
 }
