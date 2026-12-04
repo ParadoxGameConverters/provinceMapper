@@ -64,8 +64,11 @@
       <TreatWarningAsError>false</TreatWarningAsError>
       <WarningLevel>TurnOffAllWarnings</WarningLevel>
     </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\external\googletest\googletest\src\gtest_main.cc">
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
     <!-- Test sources -->
-    <ClCompile Include="TestMain.cpp" />
     <ClCompile Include="ProvinceTests.cpp" />
     <ClCompile Include="DefinitionsTests.cpp" />
     <ClCompile Include="LinkMappingTests.cpp" />
