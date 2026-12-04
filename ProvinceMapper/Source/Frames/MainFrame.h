@@ -8,6 +8,7 @@
 #include "LinkMapper/LinkMapper.h"
 #include "Localization/LocalizationMapper.h"
 #include <array>
+#include <map>
 #include <wx/splitter.h>
 
 class SearchFrame;
@@ -42,8 +43,8 @@ class MainFrame final: public wxFrame
 	void initLinksFrame();
 	void initUnmappedFrame();
 	void initSearchFrame();
-	void mergeRivers() const;
-	static void mergeRiverData(unsigned char* imgData, const unsigned char* riverData, const int size);
+	void mergeRivers();
+	static void mergeRiverData(unsigned char* imgData, const unsigned char* riverData, const int size, std::map<int, unsigned int>& riverPixels);
 	static bool isRiverMask(unsigned char r, unsigned char g, unsigned char b);
 
 	void onExit(wxCommandEvent& event);
@@ -97,6 +98,8 @@ class MainFrame final: public wxFrame
 	wxImage* targetImg = nullptr;
 	wxImage* sourceRiversImg = nullptr;
 	wxImage* targetRiversImg = nullptr;
+	std::map<int, unsigned int> sourceRiverPixels; // offset -> original chroma of map pixels overwritten by rivers
+	std::map<int, unsigned int> targetRiverPixels;
 	wxImage* sourceHeightmapImg = nullptr;
 	wxImage* targetHeightmapImg = nullptr;
 

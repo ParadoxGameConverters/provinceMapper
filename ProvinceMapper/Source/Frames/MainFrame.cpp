@@ -10,6 +10,7 @@
 #include "Links/ProvinceMappingsGrid.h"
 #include "Links/TriangulationPairsGrid.h"
 #include "PixelReader/PixelReader.h"
+#include "Provinces/Pixel.h"
 #include "Search/SearchFrame.h"
 #include "Unmapped/UnmappedFrame.h"
 #include "Unmapped/UnmappedTab.h"
@@ -443,20 +444,29 @@ void MainFrame::initImageFrame()
 		}
 	}
 
-	mergeRivers();
-
 	if (configuration->isSourceReversed())
+	{
 		*sourceImg = sourceImg->Mirror(false);
+		if (sourceRiversImg->IsOk())
+			*sourceRiversImg = sourceRiversImg->Mirror(false);
+	}
 	if (configuration->isTargetReversed())
+	{
 		*targetImg = targetImg->Mirror(false);
+		if (targetRiversImg->IsOk())
+			*targetRiversImg = targetRiversImg->Mirror(false);
+	}
+
+	// Merge rivers after mirroring so recorded river pixel offsets match the final images.
+	mergeRivers();
 
 	// Multithreading where it counts!
 	auto* const pixelReader = new PixelReader(this);
-	pixelReader->prepare(sourceImg, sourceDefs, configuration->isDitchAdjacencies());
+	pixelReader->prepare(sourceImg, sourceDefs, configuration->isDitchAdjacencies(), &sourceRiverPixels);
 	pixelReader->Create();
 	pixelReader->Run();
 	auto* const pixelReader2 = new PixelReader(this);
-	pixelReader2->prepare(targetImg, targetDefs, configuration->isDitchAdjacencies());
+	pixelReader2->prepare(targetImg, targetDefs, configuration->isDitchAdjacencies(), &targetRiverPixels);
 	pixelReader2->Create();
 	pixelReader2->Run();
 
@@ -935,8 +945,10 @@ void MainFrame::onLinksAddTriangulationPair(wxCommandEvent& evt)
 	}
 }
 
-void MainFrame::mergeRivers() const
+void MainFrame::mergeRivers()
 {
+	sourceRiverPixels.clear();
+	targetRiverPixels.clear();
 	if (sourceRiversImg->IsOk())
 	{
 		Log(LogLevel::Info) << "Merging source rivers";
@@ -945,7 +957,7 @@ void MainFrame::mergeRivers() const
 		auto* riverData = sourceRiversImg->GetData();
 		const auto riverDataSize = sourceRiversImg->GetSize().x * sourceRiversImg->GetSize().y * 3;
 		if (riverDataSize == imageDataSize)
-			mergeRiverData(imageData, riverData, imageDataSize);
+			mergeRiverData(imageData, riverData, imageDataSize, sourceRiverPixels);
 	}
 	if (targetRiversImg->IsOk())
 	{
@@ -955,11 +967,11 @@ void MainFrame::mergeRivers() const
 		auto* riverData = targetRiversImg->GetData();
 		const auto riverDataSize = targetRiversImg->GetSize().x * targetRiversImg->GetSize().y * 3;
 		if (riverDataSize == imageDataSize)
-			mergeRiverData(imageData, riverData, imageDataSize);
+			mergeRiverData(imageData, riverData, imageDataSize, targetRiverPixels);
 	}
 }
 
-void MainFrame::mergeRiverData(unsigned char* imgData, const unsigned char* riverData, const int size)
+void MainFrame::mergeRiverData(unsigned char* imgData, const unsigned char* riverData, const int size, std::map<int, unsigned int>& riverPixels)
 {
 	for (auto offset = 0; offset < size; offset = offset + 3)
 	{
@@ -970,6 +982,8 @@ void MainFrame::mergeRiverData(unsigned char* imgData, const unsigned char* rive
 			// We're overwriting original map's pixels with this, so those pixels will not be a part of any defined province.
 			// However, as undefined pixels are unmappable, no harm done.
 			// Still, user beware.
+			// We do remember what was there, so ditched adjacencies can see across rivers running along borders.
+			riverPixels.emplace(offset, pixelPack(imgData[offset], imgData[offset + 1], imgData[offset + 2]));
 			imgData[offset] = 200;
 			imgData[offset + 1] = 200;
 			imgData[offset + 2] = 200;

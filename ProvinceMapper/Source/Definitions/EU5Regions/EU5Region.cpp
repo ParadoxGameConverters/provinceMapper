@@ -12,7 +12,8 @@ EU5::EU5Region::EU5Region(std::istream& theStream)
 
 void EU5::EU5Region::registerKeys()
 {
-	registerRegex(commonItems::catchallRegex, [this](const std::string& areaName, std::istream& theStream) {
+	registerKeyword("not_eligible_for_dynamic_country_name", commonItems::ignoreItem); // A naming flag sprinkled across every level, not a child.
+	registerRegex(R"([\w_]+)", [this](const std::string& areaName, std::istream& theStream) {
 		auto area = std::make_shared<EU5Area>(theStream);
 		areas.emplace(areaName, area);
 	});

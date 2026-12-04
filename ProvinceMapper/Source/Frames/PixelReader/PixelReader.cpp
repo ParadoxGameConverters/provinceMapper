@@ -13,44 +13,23 @@ void* PixelReader::Entry()
 			// border or regular pixel?
 			if (!isSameColorAtCoords(x, y, x - 1, y))
 			{
-				if (ditchAdjacencies && x > 0)
-				{
-					const auto borderOffs = coordsToOffset(x - 1, y, image->GetSize().GetX());
-					definitions->registerNeighbor(pixelPack(rgb[offs], rgb[offs + 1], rgb[offs + 2]),
-						 pixelPack(rgb[borderOffs], rgb[borderOffs + 1], rgb[borderOffs + 2]));
-				}
 				border = true;
 			}
 			if (!isSameColorAtCoords(x, y, x + 1, y))
 			{
-				if (ditchAdjacencies && x < image->GetSize().GetX() - 1)
-				{
-					const auto borderOffs = coordsToOffset(x + 1, y, image->GetSize().GetX());
-					definitions->registerNeighbor(pixelPack(rgb[offs], rgb[offs + 1], rgb[offs + 2]),
-						 pixelPack(rgb[borderOffs], rgb[borderOffs + 1], rgb[borderOffs + 2]));
-				}
 				border = true;
 			}
 			if (!isSameColorAtCoords(x, y, x, y - 1))
 			{
-				if (ditchAdjacencies && y > 0)
-				{
-					const auto borderOffs = coordsToOffset(x, y - 1, image->GetSize().GetX());
-					definitions->registerNeighbor(pixelPack(rgb[offs], rgb[offs + 1], rgb[offs + 2]),
-						 pixelPack(rgb[borderOffs], rgb[borderOffs + 1], rgb[borderOffs + 2]));
-				}
 				border = true;
 			}
 			if (!isSameColorAtCoords(x, y, x, y + 1))
 			{
-				if (ditchAdjacencies && y < image->GetSize().GetY() - 1)
-				{
-					const auto borderOffs = coordsToOffset(x, y + 1, image->GetSize().GetX());
-					definitions->registerNeighbor(pixelPack(rgb[offs], rgb[offs + 1], rgb[offs + 2]),
-						 pixelPack(rgb[borderOffs], rgb[borderOffs + 1], rgb[borderOffs + 2]));
-				}
 				border = true;
 			}
+
+			if (ditchAdjacencies)
+				registerNeighbors(x, y);
 
 			if (border == true)
 				definitions->registerBorderPixel(x, y, rgb[offs], rgb[offs + 1], rgb[offs + 2]);
@@ -86,4 +65,36 @@ bool PixelReader::isSameColorAtCoords(const int ax, const int ay, const int bx, 
 		return true;
 	else
 		return false;
+}
+
+unsigned int PixelReader::getOriginalChroma(const int offset) const
+{
+	// Rivers were merged over map pixels. For adjacencies we want what was there originally, or every border along a river is lost.
+	if (riverPixels)
+		if (const auto& riverItr = riverPixels->find(offset); riverItr != riverPixels->end())
+			return riverItr->second;
+
+	const unsigned char* rgb = image->GetData();
+	return pixelPack(rgb[offset], rgb[offset + 1], rgb[offset + 2]);
+}
+
+void PixelReader::registerNeighbors(const int x, const int y) const
+{
+	const auto width = image->GetSize().GetX();
+	const auto height = image->GetSize().GetY();
+	const auto chroma = getOriginalChroma(coordsToOffset(x, y, width));
+
+	// Looking right and down covers every pair once, so register both ways.
+	if (x < width - 1)
+		if (const auto neighborChroma = getOriginalChroma(coordsToOffset(x + 1, y, width)); neighborChroma != chroma)
+		{
+			definitions->registerNeighbor(chroma, neighborChroma);
+			definitions->registerNeighbor(neighborChroma, chroma);
+		}
+	if (y < height - 1)
+		if (const auto neighborChroma = getOriginalChroma(coordsToOffset(x, y + 1, width)); neighborChroma != chroma)
+		{
+			definitions->registerNeighbor(chroma, neighborChroma);
+			definitions->registerNeighbor(neighborChroma, chroma);
+		}
 }
