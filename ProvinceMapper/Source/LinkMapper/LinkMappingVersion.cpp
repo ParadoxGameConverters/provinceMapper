@@ -4,7 +4,9 @@
 #include <Log.h>
 #include <ParserHelpers.h>
 #include <fstream>
+#include <algorithm>
 #include <set>
+#include <unordered_set>
 
 using Delaunay = tpp::Delaunay;
 
@@ -15,9 +17,9 @@ LinkMappingVersion::LinkMappingVersion(std::istream& theStream,
 	 std::string theSourceToken,
 	 std::string theTargetToken,
 	 int theID):
-	 ID(theID), versionName(std::move(theVersionName)), sourceDefs(std::move(theSourceDefs)), targetDefs(std::move(theTargetDefs)),
-	 sourceToken(std::move(theSourceToken)), targetToken(std::move(theTargetToken)),
-	 triangulationPairs(std::make_shared<std::vector<std::shared_ptr<TriangulationPointPair>>>()),
+	 ID(theID),
+	 versionName(std::move(theVersionName)), sourceDefs(std::move(theSourceDefs)), targetDefs(std::move(theTargetDefs)), sourceToken(std::move(theSourceToken)),
+	 targetToken(std::move(theTargetToken)), triangulationPairs(std::make_shared<std::vector<std::shared_ptr<TriangulationPointPair>>>()),
 	 links(std::make_shared<std::vector<std::shared_ptr<LinkMapping>>>()), unmappedSources(std::make_shared<std::vector<std::shared_ptr<Province>>>()),
 	 unmappedTargets(std::make_shared<std::vector<std::shared_ptr<Province>>>())
 {
@@ -34,9 +36,9 @@ LinkMappingVersion::LinkMappingVersion(std::string theVersionName,
 	 std::string theSourceToken,
 	 std::string theTargetToken,
 	 int theID):
-	 ID(theID), versionName(std::move(theVersionName)), sourceDefs(std::move(theSourceDefs)), targetDefs(std::move(theTargetDefs)),
-	 sourceToken(std::move(theSourceToken)), targetToken(std::move(theTargetToken)),
-	 triangulationPairs(std::make_shared<std::vector<std::shared_ptr<TriangulationPointPair>>>()),
+	 ID(theID),
+	 versionName(std::move(theVersionName)), sourceDefs(std::move(theSourceDefs)), targetDefs(std::move(theTargetDefs)), sourceToken(std::move(theSourceToken)),
+	 targetToken(std::move(theTargetToken)), triangulationPairs(std::make_shared<std::vector<std::shared_ptr<TriangulationPointPair>>>()),
 	 links(std::make_shared<std::vector<std::shared_ptr<LinkMapping>>>()), unmappedSources(std::make_shared<std::vector<std::shared_ptr<Province>>>()),
 	 unmappedTargets(std::make_shared<std::vector<std::shared_ptr<Province>>>())
 {
@@ -56,17 +58,17 @@ void LinkMappingVersion::registerKeys(commonItems::parser& parser)
 		links->push_back(link);
 		for (const auto& source: link->getSources())
 		{
-			if (seenSources.contains(source->ID))
-				Log(LogLevel::Error) << "Source province " << source->ID << " is double-mapped!";
+			if (seenSourceIDs.contains(source->internalID))
+				Log(LogLevel::Error) << "Source province " << source->gameID << " is double-mapped!";
 			else
-				seenSources.emplace(source->ID);
+				seenSourceIDs.emplace(source->internalID);
 		}
 		for (const auto& target: link->getTargets())
 		{
-			if (seenTargets.contains(target->ID))
-				Log(LogLevel::Error) << "Target province " << target->ID << " is double-mapped!";
+			if (seenTargetIDs.contains(target->internalID))
+				Log(LogLevel::Error) << "Target province " << target->gameID << " is double-mapped!";
 			else
-				seenTargets.emplace(target->ID);
+				seenTargetIDs.emplace(target->internalID);
 		}
 	});
 	parser.registerRegex(commonItems::catchallRegex, commonItems::ignoreItem);
@@ -203,7 +205,7 @@ void LinkMappingVersion::removeUnmappedSourceByID(const std::string& provinceID)
 	auto counter = 0;
 	for (const auto& province: *unmappedSources)
 	{
-		if (province->ID == provinceID)
+		if (province->gameID == provinceID)
 		{
 			(*unmappedSources).erase((*unmappedSources).begin() + counter);
 			break;
@@ -217,7 +219,7 @@ void LinkMappingVersion::removeUnmappedTargetByID(const std::string& provinceID)
 	auto counter = 0;
 	for (const auto& province: *unmappedTargets)
 	{
-		if (province->ID == provinceID)
+		if (province->gameID == provinceID)
 		{
 			(*unmappedTargets).erase((*unmappedTargets).begin() + counter);
 			break;
@@ -432,25 +434,25 @@ bool LinkMappingVersion::operator==(const LinkMappingVersion& rhs) const
 
 void LinkMappingVersion::generateUnmapped() const
 {
-	std::set<std::string> mappedSources;
-	std::set<std::string> mappedTargets;
+	std::unordered_set<int> mappedSourceIDs;
+	std::unordered_set<int> mappedTargetIDs;
 	for (const auto& link: *links)
 	{
 		if (link->getComment())
 			continue;
 		for (const auto& source: link->getSources())
-			mappedSources.insert(source->ID);
+			mappedSourceIDs.insert(source->internalID);
 		for (const auto& target: link->getTargets())
-			mappedTargets.insert(target->ID);
+			mappedTargetIDs.insert(target->internalID);
 	}
 	for (const auto& [id, province]: sourceDefs->getProvinces())
 	{
-		if (!mappedSources.contains(id))
+		if (!mappedSourceIDs.contains(province->internalID))
 			unmappedSources->emplace_back(province);
 	}
 	for (const auto& [id, province]: targetDefs->getProvinces())
 	{
-		if (!mappedTargets.contains(id))
+		if (!mappedTargetIDs.contains(province->internalID))
 			unmappedTargets->emplace_back(province);
 	}
 	Log(LogLevel::Info) << "Version " << versionName << " has " << unmappedSources->size() << " unmapped source, " << unmappedTargets->size()
@@ -462,21 +464,21 @@ Mapping LinkMappingVersion::isProvinceMapped(const std::string& provinceID, cons
 	if (isSource)
 	{
 		for (const auto& province: *unmappedSources)
-			if (province->ID == provinceID)
+			if (province->gameID == provinceID)
 				return Mapping::UNMAPPED;
 		for (const auto& link: *links)
 			for (const auto& province: link->getSources())
-				if (province->ID == provinceID)
+				if (province->gameID == provinceID)
 					return Mapping::MAPPED;
 	}
 	else
 	{
 		for (const auto& province: *unmappedTargets)
-			if (province->ID == provinceID)
+			if (province->gameID == provinceID)
 				return Mapping::UNMAPPED;
 		for (const auto& link: *links)
 			for (const auto& province: link->getTargets())
-				if (province->ID == provinceID)
+				if (province->gameID == provinceID)
 					return Mapping::MAPPED;
 	}
 	return Mapping::FAIL;
@@ -487,12 +489,12 @@ const std::shared_ptr<LinkMapping>& LinkMappingVersion::getLinkForSourceProvince
 	static const std::shared_ptr<LinkMapping> nullLink = nullptr;
 
 	for (const auto& province: *unmappedSources)
-		if (province->ID == sourceProvinceID)
+		if (province->gameID == sourceProvinceID)
 			return nullLink;
 
 	for (const auto& link: *links)
 		for (const auto& province: link->getSources())
-			if (province->ID == sourceProvinceID)
+			if (province->gameID == sourceProvinceID)
 				return link;
 
 	return nullLink;
@@ -503,12 +505,12 @@ const std::shared_ptr<LinkMapping>& LinkMappingVersion::getLinkForTargetProvince
 	static const std::shared_ptr<LinkMapping> nullLink = nullptr;
 
 	for (const auto& province: *unmappedTargets)
-		if (province->ID == targetProvinceID)
+		if (province->gameID == targetProvinceID)
 			return nullLink;
 
 	for (const auto& link: *links)
 		for (const auto& province: link->getTargets())
-			if (province->ID == targetProvinceID)
+			if (province->gameID == targetProvinceID)
 				return link;
 
 	return nullLink;

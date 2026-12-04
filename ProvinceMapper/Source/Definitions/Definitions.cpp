@@ -137,7 +137,7 @@ void Definitions::parseStream(std::istream& theStream, const LocalizationMapper&
 							province->locName = locName;
 					}
 				}
-				if (const auto& regName = eu4RegionManager.getParentAreaName(province->ID); regName)
+				if (const auto& regName = eu4RegionManager.getParentAreaName(province->gameID); regName)
 				{
 					const auto& locName = localizationMapper.getLocForSourceKey(*regName);
 					if (locName && !locName->empty())
@@ -147,7 +147,7 @@ void Definitions::parseStream(std::istream& theStream, const LocalizationMapper&
 					else
 						province->setAreaName(*regName);
 				}
-				if (const auto& regName = eu4RegionManager.getParentRegionName(province->ID); regName)
+				if (const auto& regName = eu4RegionManager.getParentRegionName(province->gameID); regName)
 				{
 					const auto& locName = localizationMapper.getLocForSourceKey(*regName);
 					if (locName && !locName->empty())
@@ -155,7 +155,7 @@ void Definitions::parseStream(std::istream& theStream, const LocalizationMapper&
 					else
 						province->setRegionName(*regName);
 				}
-				if (const auto& regName = eu4RegionManager.getParentSuperRegionName(province->ID); regName)
+				if (const auto& regName = eu4RegionManager.getParentSuperRegionName(province->gameID); regName)
 				{
 					const auto& locName = localizationMapper.getLocForSourceKey(*regName);
 					if (locName && !locName->empty())
@@ -163,7 +163,8 @@ void Definitions::parseStream(std::istream& theStream, const LocalizationMapper&
 					else
 						province->setSuperRegionName(*regName);
 				}
-				provinces.insert(std::pair(province->ID, province));
+				provinces.insert(std::pair(province->gameID, province));
+				provincesByInternalID.insert(std::pair(province->internalID, province));
 				chromaCache.insert(std::pair(pixelPack(province->r, province->g, province->b), province));
 			}
 		}
@@ -210,7 +211,7 @@ std::optional<std::string> Definitions::getIDForChroma(const unsigned int chroma
 {
 	if (const auto& chromaCacheItr = chromaCache.find(chroma); chromaCacheItr != chromaCache.end())
 		if (chromaCacheItr->second)
-			return chromaCacheItr->second->ID;
+			return chromaCacheItr->second->gameID;
 	return std::nullopt;
 }
 
@@ -227,6 +228,14 @@ std::shared_ptr<Province> Definitions::getProvinceForID(const std::string& ID)
 	if (const auto& provinceItr = provinces.find(ID); provinceItr != provinces.end())
 		if (provinceItr->second)
 			return provinceItr->second;
+	return nullptr;
+}
+
+std::shared_ptr<Province> Definitions::getProvinceByInternalID(const int id)
+{
+	if (const auto& itr = provincesByInternalID.find(id); itr != provincesByInternalID.end())
+		if (itr->second)
+			return itr->second;
 	return nullptr;
 }
 

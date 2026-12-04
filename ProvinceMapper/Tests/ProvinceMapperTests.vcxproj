@@ -1,0 +1,108 @@
+<?xml version="1.0" encoding="utf-8"?>
+<Project DefaultTargets="Build" xmlns="http://schemas.microsoft.com/developer/msbuild/2003">
+  <ItemGroup Label="ProjectConfigurations">
+    <ProjectConfiguration Include="Release|x64">
+      <Configuration>Release</Configuration>
+      <Platform>x64</Platform>
+    </ProjectConfiguration>
+  </ItemGroup>
+  <PropertyGroup Label="Globals">
+    <VCProjectVersion>16.0</VCProjectVersion>
+    <ProjectGuid>{A1B2C3D4-E5F6-7890-ABCD-EF1234567890}</ProjectGuid>
+    <RootNamespace>ProvinceMapperTests</RootNamespace>
+    <WindowsTargetPlatformVersion>10.0</WindowsTargetPlatformVersion>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.Default.props" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'" Label="Configuration">
+    <ConfigurationType>Application</ConfigurationType>
+    <PlatformToolset>v143</PlatformToolset>
+    <CharacterSet>Unicode</CharacterSet>
+  </PropertyGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.props" />
+  <ImportGroup Label="ExtensionSettings">
+  </ImportGroup>
+  <ImportGroup Label="Shared">
+  </ImportGroup>
+  <ImportGroup Label="PropertySheets" Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <Import Project="$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props" Condition="exists('$(UserRootDir)\Microsoft.Cpp.$(Platform).user.props')" Label="LocalAppDataPlatform" />
+    <Import Project="$(MSBuildThisFileDirectory)..\..\wxWidgets\3.2.1\wxwidgets.props" />
+  </ImportGroup>
+  <PropertyGroup Label="UserMacros" />
+  <PropertyGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <OutDir>$(MSBuildThisFileDirectory)..\..\$(Configuration)\Tests\</OutDir>
+    <IntDir>$(ProjectDir)x64\$(Configuration)\</IntDir>
+  </PropertyGroup>
+  <ItemDefinitionGroup Condition="'$(Configuration)|$(Platform)'=='Release|x64'">
+    <ClCompile>
+      <PreprocessorDefinitions>WXUSINGDLL;_CRT_SECURE_NO_WARNINGS;_SILENCE_ALL_CXX17_DEPRECATION_WARNINGS;_SILENCE_ALL_CXX20_DEPRECATION_WARNINGS;NDEBUG;_WINDOWS;%(PreprocessorDefinitions)</PreprocessorDefinitions>
+      <LanguageStandard>stdcpp20</LanguageStandard>
+      <MultiProcessorCompilation>true</MultiProcessorCompilation>
+      <WarningLevel>Level3</WarningLevel>
+      <TreatAngleIncludeAsExternal>true</TreatAngleIncludeAsExternal>
+      <ExternalWarningLevel>TurnOffAllWarnings</ExternalWarningLevel>
+      <AdditionalIncludeDirectories>
+        $(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source;
+        $(MSBuildThisFileDirectory)..\..\wxWidgets\3.2.1\include\msvc;
+        $(MSBuildThisFileDirectory)..\..\commonItems;
+        $(MSBuildThisFileDirectory)..\..\TrianglePP\source;
+        $(MSBuildThisFileDirectory)..\..\gtl\include;
+        $(MSBuildThisFileDirectory)..\..\commonItems\external\googletest\googletest;
+        $(MSBuildThisFileDirectory)..\..\commonItems\external\googletest\googletest\include;
+        $(MSBuildThisFileDirectory)..\..\commonItems\external\googletest\googlemock;
+        $(MSBuildThisFileDirectory)..\..\commonItems\external\googletest\googlemock\include;
+        %(AdditionalIncludeDirectories)
+      </AdditionalIncludeDirectories>
+    </ClCompile>
+    <Link>
+      <SubSystem>Console</SubSystem>
+      <AdditionalLibraryDirectories>$(MSBuildThisFileDirectory)..\..\wxWidgets\3.2.1\lib\vc14x_x64_dll;%(AdditionalLibraryDirectories)</AdditionalLibraryDirectories>
+    </Link>
+    <PostBuildEvent>
+      <Command>xcopy /Y /I "$(MSBuildThisFileDirectory)..\..\wxWidgets\3.2.1\lib\vc14x_x64_dll\wxbase32u_vc14x_x64.dll" "$(OutDir)" &amp; xcopy /Y /I "$(MSBuildThisFileDirectory)..\..\wxWidgets\3.2.1\lib\vc14x_x64_dll\wxmsw32u_core_vc14x_x64.dll" "$(OutDir)"</Command>
+    </PostBuildEvent>
+  </ItemDefinitionGroup>
+  <ItemGroup>
+    <!-- GoogleTest sources (compiled inline) -->
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\external\googletest\googletest\src\gtest-all.cc">
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\external\googletest\googletest\src\gtest_main.cc">
+      <TreatWarningAsError>false</TreatWarningAsError>
+      <WarningLevel>TurnOffAllWarnings</WarningLevel>
+    </ClCompile>
+    <!-- Test sources -->
+    <ClCompile Include="ProvinceTests.cpp" />
+    <ClCompile Include="DefinitionsTests.cpp" />
+    <ClCompile Include="LinkMappingTests.cpp" />
+    <!-- ProvinceMapper production sources needed by tests -->
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Provinces\Province.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Provinces\Pixel.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Definitions\Definitions.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Definitions\EU4Regions\Area.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Definitions\EU4Regions\Region.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Definitions\EU4Regions\RegionManager.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Definitions\EU4Regions\SuperRegion.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\LinkMapper\LinkBase.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\LinkMapper\LinkMapping.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Localization\LocalizationMapper.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Localization\CsvScraper.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Localization\YmlScraper.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Localization\Vic3StateRegionScraper.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Localization\Vic3StateRegionScraping.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\ProvinceMapper\Source\Configuration\Configuration.cpp" />
+    <!-- commonItems dependencies -->
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\Color.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\CommonFunctions.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\iconvlite.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\Log.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\OSCommonLayer.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\Parser.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\ParserHelpers.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\StringUtils.cpp" />
+    <ClCompile Include="$(MSBuildThisFileDirectory)..\..\commonItems\WinUtils.cpp" />
+  </ItemGroup>
+  <Import Project="$(VCTargetsPath)\Microsoft.Cpp.targets" />
+  <ImportGroup Label="ExtensionTargets">
+  </ImportGroup>
+</Project>

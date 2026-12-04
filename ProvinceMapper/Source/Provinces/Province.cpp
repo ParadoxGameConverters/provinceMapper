@@ -5,62 +5,56 @@
 #include <Configuration/Configuration.h>
 #include <algorithm>
 #include <array>
+#include <atomic>
 #include <bitset>
 #include <numeric>
 #include <string_view>
 
 namespace
 {
-	using ProvinceType = Province::ProvinceType;
+using ProvinceType = Province::ProvinceType;
 
-	constexpr std::array<std::string_view, static_cast<size_t>(ProvinceType::Count)> ProvinceTypeNames = {
-		"sea_zones",
-		"wasteland",
-		"impassable_terrain",
-		"uninhabitable",
-		"river_provinces",
-		"lakes",
-		"impassable_mountains",
-		"impassable_seas",
-		"non_ownable"
-	};
+constexpr std::array<std::string_view, static_cast<size_t>(ProvinceType::Count)> ProvinceTypeNames =
+	 {"sea_zones", "wasteland", "impassable_terrain", "uninhabitable", "river_provinces", "lakes", "impassable_mountains", "impassable_seas", "non_ownable"};
 
-	const std::bitset<static_cast<size_t>(ProvinceType::Count)> WaterTypesMask = [] {
-		std::bitset<static_cast<size_t>(ProvinceType::Count)> mask;
-		mask.set(static_cast<size_t>(ProvinceType::SeaZones));
-		mask.set(static_cast<size_t>(ProvinceType::RiverProvinces));
-		mask.set(static_cast<size_t>(ProvinceType::Lakes));
-		mask.set(static_cast<size_t>(ProvinceType::ImpassableSeas));
-		return mask;
-	}();
+const std::bitset<static_cast<size_t>(ProvinceType::Count)> WaterTypesMask = [] {
+	std::bitset<static_cast<size_t>(ProvinceType::Count)> mask;
+	mask.set(static_cast<size_t>(ProvinceType::SeaZones));
+	mask.set(static_cast<size_t>(ProvinceType::RiverProvinces));
+	mask.set(static_cast<size_t>(ProvinceType::Lakes));
+	mask.set(static_cast<size_t>(ProvinceType::ImpassableSeas));
+	return mask;
+}();
 
-	// NonOwnable is included because it is a wasteland type - these provinces cannot be owned or settled.
-	// All types in this mask represent provinces that should be excluded from automapping.
-	const std::bitset<static_cast<size_t>(ProvinceType::Count)> ImpassableOrWastelandTypesMask = [] {
-		std::bitset<static_cast<size_t>(ProvinceType::Count)> mask;
-		mask.set(static_cast<size_t>(ProvinceType::Wasteland));
-		mask.set(static_cast<size_t>(ProvinceType::ImpassableTerrain));
-		mask.set(static_cast<size_t>(ProvinceType::ImpassableMountains));
-		mask.set(static_cast<size_t>(ProvinceType::NonOwnable));
-		return mask;
-	}();
+// NonOwnable is included because it is a wasteland type - these provinces cannot be owned or settled.
+// All types in this mask represent provinces that should be excluded from automapping.
+const std::bitset<static_cast<size_t>(ProvinceType::Count)> ImpassableOrWastelandTypesMask = [] {
+	std::bitset<static_cast<size_t>(ProvinceType::Count)> mask;
+	mask.set(static_cast<size_t>(ProvinceType::Wasteland));
+	mask.set(static_cast<size_t>(ProvinceType::ImpassableTerrain));
+	mask.set(static_cast<size_t>(ProvinceType::ImpassableMountains));
+	mask.set(static_cast<size_t>(ProvinceType::NonOwnable));
+	return mask;
+}();
 
-	ProvinceType toProvinceType(const std::string& name)
+ProvinceType toProvinceType(const std::string& name)
+{
+	for (size_t i = 0; i < ProvinceTypeNames.size(); ++i)
 	{
-		for (size_t i = 0; i < ProvinceTypeNames.size(); ++i)
-		{
-			if (name == ProvinceTypeNames[i])
-				return static_cast<ProvinceType>(i);
-		}
-
-		const std::string errMsg = "Unsupported province type name: " + name;
-		Log(LogLevel::Error) << errMsg;
-		throw std::invalid_argument(errMsg);
+		if (name == ProvinceTypeNames[i])
+			return static_cast<ProvinceType>(i);
 	}
+
+	const std::string errMsg = "Unsupported province type name: " + name;
+	Log(LogLevel::Error) << errMsg;
+	throw std::invalid_argument(errMsg);
 }
 
+std::atomic<int> nextInternalID{0};
+} // namespace
+
 Province::Province(std::string theID, const unsigned char tr, const unsigned char tg, const unsigned char tb, std::string theName):
-	 ID(std::move(theID)), r(tr), g(tg), b(tb), mapDataName(std::move(theName))
+	 gameID(std::move(theID)), internalID(nextInternalID.fetch_add(1, std::memory_order_relaxed)), r(tr), g(tg), b(tb), mapDataName(std::move(theName))
 {
 }
 
@@ -96,7 +90,7 @@ void Province::addProvinceType(const std::string& name)
 
 bool Province::operator==(const Province& rhs) const
 {
-	return ID == rhs.ID;
+	return internalID == rhs.internalID;
 }
 
 bool Province::operator==(const Pixel& rhs) const
@@ -106,12 +100,12 @@ bool Province::operator==(const Pixel& rhs) const
 
 bool Province::operator!=(const Province& rhs) const
 {
-	return ID != rhs.ID;
+	return internalID != rhs.internalID;
 }
 
 bool Province::operator<(const Province& rhs) const
 {
-	return ID < rhs.ID;
+	return internalID < rhs.internalID;
 }
 
 std::string Province::bespokeName() const

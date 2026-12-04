@@ -4,7 +4,9 @@
 #include "LinkMapping.h"
 #include "TriangulationPointPair.h"
 #include <Parser.h>
+#include <set>
 #include <tpp_interface.hpp>
+#include <unordered_set>
 
 class LinkMappingVersion
 {
@@ -90,8 +92,8 @@ class LinkMappingVersion
 	std::shared_ptr<std::vector<std::shared_ptr<LinkMapping>>> links;
 	std::shared_ptr<std::vector<std::shared_ptr<Province>>> unmappedSources;
 	std::shared_ptr<std::vector<std::shared_ptr<Province>>> unmappedTargets;
-	std::set<std::string> seenSources;
-	std::set<std::string> seenTargets;
+	std::unordered_set<int> seenSourceIDs;
+	std::unordered_set<int> seenTargetIDs;
 };
 std::ostream& operator<<(std::ostream& output, const LinkMappingVersion& linkMappingVersion);
 

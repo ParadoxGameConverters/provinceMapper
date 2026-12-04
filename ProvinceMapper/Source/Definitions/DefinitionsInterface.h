@@ -7,6 +7,7 @@
 #include <optional>
 #include <set>
 #include <string>
+#include <unordered_map>
 
 
 class Province;
@@ -29,10 +30,15 @@ class DefinitionsInterface
 	[[nodiscard]] virtual std::optional<std::string> getIDForChroma(unsigned int chroma) = 0;
 	[[nodiscard]] virtual std::shared_ptr<Province> getProvinceForChroma(unsigned int chroma) = 0;
 	[[nodiscard]] virtual std::shared_ptr<Province> getProvinceForID(const std::string& ID) = 0;
+	[[nodiscard]] virtual std::shared_ptr<Province> getProvinceByInternalID(int id) = 0;
 
   protected:
-	std::map<std::string, std::shared_ptr<Province>> provinces;		// ID, province (or location for eu5)
-	std::map<unsigned int, std::shared_ptr<Province>> chromaCache; // color, province
+	// provinces is keyed by gameID string for file I/O lookups.
+	std::unordered_map<std::string, std::shared_ptr<Province>> provinces;
+	// provincesByInternalID allows fast O(1) lookup by integer internalID.
+	std::unordered_map<int, std::shared_ptr<Province>> provincesByInternalID;
+	// chromaCache: pixel color (packed RGB) → province, for image loading.
+	std::unordered_map<unsigned int, std::shared_ptr<Province>> chromaCache;
 };
 
 

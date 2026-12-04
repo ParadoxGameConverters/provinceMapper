@@ -70,6 +70,7 @@ void EU5Definitions::registerKeys()
 		const auto [r, g, b] = breakDownChroma(chroma);
 		auto province = std::make_shared<Province>(locationName, r, g, b, locationName); // id is the same as the name.
 		provinces.emplace(locationName, province);
+		provincesByInternalID.emplace(province->internalID, province);
 	});
 }
 
@@ -222,7 +223,7 @@ std::optional<std::string> EU5Definitions::getIDForChroma(const unsigned int chr
 {
 	if (const auto& chromaCacheItr = chromaCache.find(chroma); chromaCacheItr != chromaCache.end())
 		if (chromaCacheItr->second)
-			return chromaCacheItr->second->ID;
+			return chromaCacheItr->second->gameID;
 	return std::nullopt;
 }
 
@@ -239,6 +240,14 @@ std::shared_ptr<Province> EU5Definitions::getProvinceForID(const std::string& ID
 	if (const auto& provinceItr = provinces.find(ID); provinceItr != provinces.end())
 		if (provinceItr->second)
 			return provinceItr->second;
+	return nullptr;
+}
+
+std::shared_ptr<Province> EU5Definitions::getProvinceByInternalID(const int id)
+{
+	if (const auto& itr = provincesByInternalID.find(id); itr != provincesByInternalID.end())
+		if (itr->second)
+			return itr->second;
 	return nullptr;
 }
 
